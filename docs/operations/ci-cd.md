@@ -157,7 +157,7 @@ A version number can be uploaded to PyPI only once, so a failed `registry` job i
 ## What these workflows do not do
 
 - **Deploy the web client.** `deploy.yml` builds `server/` only. The Next.js client is hosted separately and is not built or released by any workflow in this repository.
-- **Build the mobile app.** EAS builds are run by hand; see [the mobile app](../mobile/overview.md).
+- **Build the mobile app.** EAS builds are run by hand, and the APK is attached to a GitHub release as `illume.apk`, which the `/mobile` page links to; see [the mobile app](../mobile/overview.md).
 - **Run the mobile Jest suite.**
 - **Run the eval harness against real models.** The `evals` job is key-free: self-tests and fixture-driven tests only.
 - **Gate pull requests on end-to-end tests.**

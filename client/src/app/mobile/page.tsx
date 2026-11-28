@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 /** The published app version, shown on the download button. */
-const APK_VERSION = "v0.1.0";
+const APK_VERSION = "v1.0.0";
 
 /**
  * Where the APK is published. Every app release attaches the build as
