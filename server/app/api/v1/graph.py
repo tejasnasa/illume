@@ -21,6 +21,33 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/repository", tags=["graph"])
 
 
+async def load_graph(
+    db: AsyncSession, repo_id: uuid.UUID, level: Literal["file", "symbol"]
+) -> dict:
+    """Build the graph payload, turning any failure into a generic 500.
+
+    Shared by the owner's route and the public share route. The caller has
+    already established who may see the repository and that it is ready.
+
+    Args:
+        db: Async database session.
+        repo_id: ID of the repository to visualize.
+        level: Graph granularity, either file-level or symbol-level.
+
+    Returns:
+        Graph payload with nodes and edges at the requested level.
+
+    Raises:
+        HTTPException: 500 if the graph build fails.
+    """
+    try:
+        return await build_graph(db, repo_id, level=level)
+    except Exception:
+        # Log the traceback server-side but return a generic error to the client.
+        logger.exception("Graph build failed for repo %s", repo_id)
+        raise HTTPException(status_code=500, detail="Failed to build graph")
+
+
 @router.get("/{repo_id}/graph")
 async def get_graph(
     repo_id: uuid.UUID,
@@ -60,14 +87,7 @@ async def get_graph(
             detail=f"Repository is not ready yet (status: {repo.status})",
         )
 
-    try:
-        graph = await build_graph(db, repo_id, level=level)
-    except Exception:
-        # Log the traceback server-side but return a generic error to the client.
-        logger.exception("Graph build failed for repo %s", repo_id)
-        raise HTTPException(status_code=500, detail="Failed to build graph")
-
-    return graph
+    return await load_graph(db, repo_id, level)
 
 
 # The files a thumbnail keeps: enough for a repository's shape to read at card

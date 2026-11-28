@@ -8,8 +8,9 @@ bundle for ready repositories.
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
@@ -21,6 +22,12 @@ from app.models import Repository, User
 from app.services.entitlements import aclaim_free_ingestion
 from app.services.illume_exporter import generate_illume_file
 from app.services.llm_config import LLMConfig
+from app.services.sharing import (
+    disable_sharing,
+    enable_sharing,
+    regenerate_sharing,
+    share_path,
+)
 from app.tasks.autoupdate import AUTO_UPDATE_ENABLED
 from app.tasks.ingest import ingest_repository
 
@@ -103,6 +110,22 @@ class RepositoryResponse(BaseModel):
     sync_available: bool = False
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ShareStatus(BaseModel):
+    """Whether a repository has a read-only share link.
+
+    Attributes:
+        enabled: Whether the link works.
+        shared_at: When the current link was minted.
+        url_path: The site-relative path of the link, e.g. ``/share/<token>``.
+            Present only in the response that mints it: the token is stored as
+            a digest and cannot be shown again.
+    """
+
+    enabled: bool
+    shared_at: datetime | None = None
+    url_path: str | None = None
 
 
 def _extract_repo_name(github_url: str) -> str:
@@ -283,6 +306,10 @@ async def reingest_repository(
         auto_update_enabled=repo.auto_update_enabled,
         auto_update_interval_hours=repo.auto_update_interval_hours,
         next_sync_at=repo.next_sync_at,
+        # Likewise the share link: it is the owner's to turn off, so a
+        # re-analysis must not break it or quietly switch it off.
+        share_token_hash=repo.share_token_hash,
+        shared_at=repo.shared_at,
     )
 
     db.add(new_repo)
@@ -623,3 +650,117 @@ async def export_repository_illume(
 
     headers = {"Content-Disposition": f'attachment; filename="{repo.name}.illume"'}
     return PlainTextResponse(content, headers=headers)
+
+
+Db = Annotated[AsyncSession, Depends(get_async_db)]
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def _share_status(repo: Repository, token: str | None = None) -> ShareStatus:
+    """Describe a repository's share link, with the path when ``token`` is new."""
+    return ShareStatus(
+        enabled=repo.share_token_hash is not None,
+        shared_at=repo.shared_at,
+        url_path=share_path(token) if token else None,
+    )
+
+
+@router.get("/{repo_id}/share", response_model=ShareStatus)
+async def get_share_status(
+    db: Db,
+    current_user: CurrentUser,
+    repo_id: uuid.UUID,
+):
+    """Report whether the repository has a read-only share link.
+
+    Args:
+        repo_id: ID of the repository.
+        db: Async database session.
+        current_user: Owner of the repository.
+
+    Returns:
+        ``enabled`` and ``shared_at``; never the link itself.
+
+    Raises:
+        HTTPException: 404 if not found or owned by another user.
+    """
+    repo = await get_repo_for_user(repo_id, current_user.id, db)
+    return _share_status(repo)
+
+
+@router.put("/{repo_id}/share", response_model=ShareStatus)
+async def enable_repository_share(
+    db: Db,
+    current_user: CurrentUser,
+    repo_id: uuid.UUID,
+    response: Response,
+):
+    """Turn the read-only share link on.
+
+    Args:
+        repo_id: ID of the repository.
+        response: Response, to mark the body uncacheable.
+        db: Async database session.
+        current_user: Owner of the repository.
+
+    Returns:
+        The status, with ``url_path`` set when this call minted the link. When
+        sharing was already on nothing changes and ``url_path`` is ``null``;
+        regenerate for a new link.
+
+    Raises:
+        HTTPException: 404 if not found or owned by another user.
+    """
+    repo = await get_repo_for_user(repo_id, current_user.id, db)
+    token = await enable_sharing(db, repo)
+    response.headers["Cache-Control"] = "no-store"
+    return _share_status(repo, token)
+
+
+@router.post("/{repo_id}/share/regenerate", response_model=ShareStatus)
+async def regenerate_repository_share(
+    db: Db,
+    current_user: CurrentUser,
+    repo_id: uuid.UUID,
+    response: Response,
+):
+    """Mint a new share link; the previous one stops working at once.
+
+    Also turns sharing on when it was off.
+
+    Args:
+        repo_id: ID of the repository.
+        response: Response, to mark the body uncacheable.
+        db: Async database session.
+        current_user: Owner of the repository.
+
+    Returns:
+        The status, with the new link's ``url_path``.
+
+    Raises:
+        HTTPException: 404 if not found or owned by another user.
+    """
+    repo = await get_repo_for_user(repo_id, current_user.id, db)
+    token = await regenerate_sharing(db, repo)
+    response.headers["Cache-Control"] = "no-store"
+    return _share_status(repo, token)
+
+
+@router.delete("/{repo_id}/share", status_code=204)
+async def disable_repository_share(
+    db: Db,
+    current_user: CurrentUser,
+    repo_id: uuid.UUID,
+):
+    """Turn the share link off; anyone holding it gets a 404 from then on.
+
+    Args:
+        repo_id: ID of the repository.
+        db: Async database session.
+        current_user: Owner of the repository.
+
+    Raises:
+        HTTPException: 404 if not found or owned by another user.
+    """
+    repo = await get_repo_for_user(repo_id, current_user.id, db)
+    await disable_sharing(db, repo)

@@ -40,6 +40,17 @@ Router [`repository.py`](../server/app/api/v1/repository.py), prefix `/api/v1/re
 | `DELETE /api/v1/repository/{repo_id}`            | deletes the repository and everything under it                                                                                                  | 204                               |                                                                                                                                                                                                                    |
 | `GET /api/v1/repository/{repo_id}/export/illume` | the `.illume` text export, as a download                                                                                                        | 200 `text/plain`                  | 400 unless ready                                                                                                                                                                                                   |
 
+Four more routes, in the same router, control the repository's read-only share link. Each is owner-only (404 for another user's repository) and none returns the link except the response that creates it.
+
+| Method and path                                      | Does                                                                                                            | Success                                               | Errors |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------ |
+| `GET /api/v1/repository/{repo_id}/share`             | whether sharing is on: `enabled` and `shared_at`                                                                | 200                                                   | 404    |
+| `PUT /api/v1/repository/{repo_id}/share`             | turns sharing on; when it was off, mints the link and returns `url_path` (`/share/<token>`) once                | 200; `url_path` is `null` when sharing was already on | 404    |
+| `POST /api/v1/repository/{repo_id}/share/regenerate` | mints a new link, which invalidates the old one at once; also turns sharing on; returns the new `url_path` once | 200                                                   | 404    |
+| `DELETE /api/v1/repository/{repo_id}/share`          | turns sharing off; the link then answers 404                                                                    | 204                                                   | 404    |
+
+The link survives re-ingest: the replacement row inherits the share digest and `shared_at`. See [read-only share links](security/auth.md#read-only-share-links).
+
 See [ingestion](pipeline/ingestion.md#where-an-ingestion-starts), [auto-update](pipeline/sync.md) and [the export format](interfaces/illume-export.md).
 
 ## Repository data
@@ -60,6 +71,24 @@ All `GET`, all under `/api/v1/repository`, all read-only, all 404 for another us
 | `/{repo_id}/glossary/search`       | `glossary.py`                                           | glossary entries matching a query (`page_size` up to 100)                                                                  |                                                           |
 
 See [the dependency graph](graph/dependency-graph.md) and [git intelligence](pipeline/git-intelligence.md).
+
+## Shared repositories
+
+Router [`share.py`](../server/app/api/v1/share.py), prefix `/api/v1/share/{token}`. **No session is needed**: the token in the path, minted by the owner, is the credential. All routes are `GET`, read-only, rate limited per client address (429 with `Retry-After`, 120 requests a minute), and answer `Cache-Control: no-store` and `X-Robots-Tag: noindex`. An unknown, malformed, regenerated or switched-off token is one generic `404 {"detail": "This share link is not available."}` on every route. Every route except the summary answers **409** until the repository is `ready`. Each reuses the loader behind the owner's route of the same data, so the payloads match, minus the fields noted.
+
+| Path                     | Same data as                 | Left out or changed                                                                         |
+| ------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------- |
+| `/`                      | the repository summary       | name, GitHub URL, branch, commit, status, stack, brief text and timestamps only; any status |
+| `/guide`                 | `/{repo_id}/guide`           | no `repository_id`, no `pdf_ready`                                                          |
+| `/stats`                 | `/{repo_id}/stats`           | no `repository_id`                                                                          |
+| `/activity?limit=6`      | `/{repo_id}/activity`        |                                                                                             |
+| `/glossary`              | `/{repo_id}/glossary`        | `page_size` up to 100                                                                       |
+| `/glossary/search?q=`    | `/{repo_id}/glossary/search` |                                                                                             |
+| `/graph?level=file`      | `/{repo_id}/graph`           | identical payload; `level` is `file` or `symbol`                                            |
+| `/ownership`             | `/{repo_id}/ownership`       | every contributor's `email` is `null`                                                       |
+| `/file?path=...&commits=3` | `/{repo_id}/file`          | stored symbols and commits only; the file's contents are never served                       |
+
+There is no chat, MCP, export, re-ingest, sync or settings route under a token.
 
 ## Chat and conversations
 

@@ -9,12 +9,14 @@ import deleteRepoAction from "@/actions/deleteRepo";
 import regenerateRepoAction from "@/actions/regenerateRepo";
 import AutoUpdateSection from "@/components/AutoUpdateSection";
 import Repository from "@/types/repository";
+import type { ShareStatus } from "@/types/share";
 import { splitRepoName } from "@/utils/repoName";
 import { runRedirectingAction } from "@/utils/redirectingAction";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ExportIllumeButton from "./ExportIllumeButton";
 import GitGraph from "./GitGraph";
+import ShareSection from "./ShareSection";
 import Button from "./ui/Button";
 import Input from "./ui/Input";
 import ConfirmBody from "./ui/ConfirmBody";
@@ -26,9 +28,16 @@ import SettingsSection, { SettingsRow } from "./ui/SettingsSection";
  *
  * @param repo - The repository whose settings are being shown. The auto-update
  *               section reads its full record so it can render status and counts.
+ * @param shareStatus - Whether a read-only share link is on, or null when it could not be read.
  * @returns The settings sections, with confirmation dialogs for destructive actions.
  */
-export default function RepoSettings({ repo }: { repo: Repository }) {
+export default function RepoSettings({
+  repo,
+  shareStatus = null,
+}: {
+  repo: Repository;
+  shareStatus?: ShareStatus | null;
+}) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -128,6 +137,20 @@ export default function RepoSettings({ repo }: { repo: Repository }) {
       >
         <AutoUpdateSection repo={repo} />
       </SettingsSection>
+
+      {shareStatus && (
+        <SettingsSection
+          id="settings-share"
+          title="Share"
+          description="Let someone see this analysis without an account, through a link only you can switch off."
+        >
+          <ShareSection
+            repoId={repo.id}
+            githubUrl={repo.github_url}
+            initialStatus={shareStatus}
+          />
+        </SettingsSection>
+      )}
 
       {owner && repoName && (
         <SettingsSection

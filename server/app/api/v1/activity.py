@@ -53,33 +53,23 @@ class ActivityResponse(BaseModel):
     items: list[ActivityItem]
 
 
-@router.get("/{repo_id}/activity", response_model=ActivityResponse)
-async def get_recent_activity(
-    request: Request,
-    repo_id: uuid.UUID,
-    limit: int = Query(default=6, ge=1, le=30),
-    db: AsyncSession = Depends(get_async_db),
+async def load_recent_activity(
+    db: AsyncSession, repo_id: uuid.UUID, limit: int
 ) -> ActivityResponse:
-    """Return the latest merged pull requests and commits, newest first.
+    """Load the latest merged pull requests and commits, newest first.
+
+    Shared by the owner's route and the public share route. The caller has
+    already established who may see the repository.
 
     Args:
-        request: Request carrying the authenticated user ID in state.
+        db: Async database session.
         repo_id: ID of the repository.
         limit: The most items to return.
-        db: Async database session.
 
     Returns:
         Up to ``limit`` items. Merge commits are left out, since the pull
         request they merged is listed itself.
-
-    Raises:
-        HTTPException: 401 if unauthenticated, 404 if the repo is not found.
     """
-    user_id = getattr(request.state, "user_id", None)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    await get_repo_for_user(repo_id, user_id, db)
-
     pulls = (
         await db.execute(
             select(PullRequest)
@@ -127,3 +117,32 @@ async def get_recent_activity(
 
     items.sort(key=lambda item: item.at, reverse=True)
     return ActivityResponse(items=items[:limit])
+
+
+@router.get("/{repo_id}/activity", response_model=ActivityResponse)
+async def get_recent_activity(
+    request: Request,
+    repo_id: uuid.UUID,
+    limit: int = Query(default=6, ge=1, le=30),
+    db: AsyncSession = Depends(get_async_db),
+) -> ActivityResponse:
+    """Return the latest merged pull requests and commits, newest first.
+
+    Args:
+        request: Request carrying the authenticated user ID in state.
+        repo_id: ID of the repository.
+        limit: The most items to return.
+        db: Async database session.
+
+    Returns:
+        Up to ``limit`` items. Merge commits are left out, since the pull
+        request they merged is listed itself.
+
+    Raises:
+        HTTPException: 401 if unauthenticated, 404 if the repo is not found.
+    """
+    user_id = getattr(request.state, "user_id", None)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    await get_repo_for_user(repo_id, user_id, db)
+    return await load_recent_activity(db, repo_id, limit)

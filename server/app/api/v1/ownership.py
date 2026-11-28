@@ -60,13 +60,23 @@ class SilosResponse(BaseModel):
     total: int
 
 
-def _build_file_ownership(owner: CodeOwner, file: File) -> FileOwnershipResponse:
-    """Combine a CodeOwner row and its File into a response model."""
+def _build_file_ownership(
+    owner: CodeOwner, file: File, *, include_emails: bool = True
+) -> FileOwnershipResponse:
+    """Combine a CodeOwner row and its File into a response model.
+
+    Args:
+        owner: The ownership row.
+        file: The file it describes.
+        include_emails: Keep each contributor's commit email. The public share
+            route turns this off, since an email is the author's, not the
+            repository's, to publish.
+    """
     raw_contributors: list[dict] = owner.contributors or []
     contributors = [
         Contributor(
             name=c.get("name", ""),
-            email=c.get("email"),
+            email=c.get("email") if include_emails else None,
             percentage=c.get("percentage"),
             last_commit=c.get("last_commit"),
         )
@@ -80,6 +90,62 @@ def _build_file_ownership(owner: CodeOwner, file: File) -> FileOwnershipResponse
         bus_factor=owner.bus_factor,
         is_knowledge_silo=owner.is_knowledge_silo,
     )
+
+
+async def load_ownership_map(
+    db: AsyncSession,
+    repo_id: uuid.UUID,
+    page: int,
+    page_size: int,
+    file_path: str | None,
+    *,
+    include_emails: bool = True,
+) -> OwnershipMapResponse:
+    """List per-file ownership ordered by path, with pagination.
+
+    Shared by the owner's route and the public share route. The caller has
+    already established who may see the repository.
+
+    Args:
+        db: Async database session.
+        repo_id: ID of the repository whose ownership map to list.
+        page: 1-indexed page number.
+        page_size: Entries per page.
+        file_path: Optional exact file-path filter.
+        include_emails: Keep contributors' commit emails in the result.
+
+    Returns:
+        Paginated ownership entries plus total count.
+    """
+    stmt = (
+        select(CodeOwner, File)
+        .join(File, File.id == CodeOwner.file_id)
+        .where(File.repository_id == repo_id)
+    )
+    if file_path:
+        stmt = stmt.where(File.path == file_path)
+    
+    stmt = stmt.order_by(File.path).offset((page - 1) * page_size).limit(page_size)
+    
+    result = await db.execute(stmt)
+    rows = result.all()
+
+    count_stmt = (
+        select(CodeOwner)
+        .join(File, File.id == CodeOwner.file_id)
+        .where(File.repository_id == repo_id)
+    )
+    if file_path:
+        count_stmt = count_stmt.where(File.path == file_path)
+    
+    count_result = await db.execute(count_stmt)
+    total = len(count_result.scalars().all())
+
+    files = [
+        _build_file_ownership(owner, file, include_emails=include_emails) for owner, file in rows
+    ]
+
+    return OwnershipMapResponse(files=files, total=total)
 
 
 @router.get("/{repo_id}/ownership", response_model=OwnershipMapResponse)
@@ -114,34 +180,7 @@ async def get_ownership_map(
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     await get_repo_for_user(repo_id, user_id, db)
-
-    stmt = (
-        select(CodeOwner, File)
-        .join(File, File.id == CodeOwner.file_id)
-        .where(File.repository_id == repo_id)
-    )
-    if file_path:
-        stmt = stmt.where(File.path == file_path)
-    
-    stmt = stmt.order_by(File.path).offset((page - 1) * page_size).limit(page_size)
-    
-    result = await db.execute(stmt)
-    rows = result.all()
-
-    count_stmt = (
-        select(CodeOwner)
-        .join(File, File.id == CodeOwner.file_id)
-        .where(File.repository_id == repo_id)
-    )
-    if file_path:
-        count_stmt = count_stmt.where(File.path == file_path)
-    
-    count_result = await db.execute(count_stmt)
-    total = len(count_result.scalars().all())
-
-    files = [_build_file_ownership(owner, file) for owner, file in rows]
-
-    return OwnershipMapResponse(files=files, total=total)
+    return await load_ownership_map(db, repo_id, page, page_size, file_path)
 
 
 @router.get("/{repo_id}/ownership/silos", response_model=SilosResponse)

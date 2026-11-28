@@ -18,9 +18,11 @@ type SearchForm = { query: string };
  * Manages glossary search, pagination, and reset for a repository.
  *
  * @param repoId - ID of the repository whose glossary to search.
+ * @param apiBase - Overrides where the search is sent, e.g. a shared view's
+ *   public glossary route. Such a request carries no credentials.
  * @returns Form helpers, results, paging controls, and loading flag.
  */
-export function useGlossarySearch(repoId: string) {
+export function useGlossarySearch(repoId: string, apiBase?: string) {
   const [results, setResults] = useState<Glossary | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -41,9 +43,12 @@ export function useGlossarySearch(repoId: string) {
     setLoading(true);
     setError(null);
     try {
+      const base =
+        apiBase ??
+        `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/v1/repository/${repoId}`;
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/v1/repository/${repoId}/glossary/search?q=${encodeURIComponent(query)}&page=${p}&page_size=${PAGE_SIZE}`,
-        { credentials: "include", cache: "no-store" },
+        `${base}/glossary/search?q=${encodeURIComponent(query)}&page=${p}&page_size=${PAGE_SIZE}`,
+        { credentials: apiBase ? "omit" : "include", cache: "no-store" },
       );
       if (!res.ok) throw new Error("Failed to fetch glossary");
       const data: Glossary = await res.json();

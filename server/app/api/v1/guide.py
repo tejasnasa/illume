@@ -166,6 +166,35 @@ def _parse_architecture_brief(raw: dict | None) -> ArchitectureBrief | None:
     )
 
 
+async def build_guide_response(db: AsyncSession, repo_id: uuid.UUID) -> GuideResponse:
+    """Load and parse the stored guide for a repository.
+
+    Shared by the owner's route and the public share route. The caller has
+    already established who may see the repository.
+
+    Args:
+        db: Async database session.
+        repo_id: ID of the repository whose guide to build.
+
+    Returns:
+        Reading order, critical files, architecture brief, and PDF readiness.
+
+    Raises:
+        HTTPException: 404 if ingestion has not produced a guide.
+    """
+    guide = await _get_guide(repo_id, db)
+
+    return GuideResponse(
+        repository_id=repo_id,
+        reading_order=_parse_reading_order(guide.reading_order),
+        critical_files=await _with_live_file_facts(
+            _parse_critical_files(guide.critical_files), repo_id, db
+        ),
+        architecture_brief=_parse_architecture_brief(guide.architecture_brief),
+        pdf_ready=guide.pdf_path is not None and Path(guide.pdf_path).exists(),
+    )
+
+
 @router.get("/{repo_id}/guide", response_model=GuideResponse)
 async def get_onboarding_guide(
     request: Request,
@@ -191,14 +220,4 @@ async def get_onboarding_guide(
 
     await get_repo_for_user(repo_id, user_id, db)
 
-    guide = await _get_guide(repo_id, db)
-
-    return GuideResponse(
-        repository_id=repo_id,
-        reading_order=_parse_reading_order(guide.reading_order),
-        critical_files=await _with_live_file_facts(
-            _parse_critical_files(guide.critical_files), repo_id, db
-        ),
-        architecture_brief=_parse_architecture_brief(guide.architecture_brief),
-        pdf_ready=guide.pdf_path is not None and Path(guide.pdf_path).exists(),
-    )
+    return await build_guide_response(db, repo_id)

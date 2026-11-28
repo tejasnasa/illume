@@ -23,13 +23,13 @@ TOKEN = "gho_plaintext_token_0123456789"
 KEY = "sk-plaintext-key-0123456789"
 
 
-def test_the_revision_follows_the_conversations_and_is_the_head(alembic_config):
+def test_the_revision_follows_the_conversations_on_a_single_line_of_history(alembic_config):
     from alembic.script import ScriptDirectory
 
     script = ScriptDirectory.from_config(alembic_config)
 
     assert script.get_revision(REVISION).down_revision == PARENT
-    assert script.get_current_head() == REVISION
+    assert REVISION in {r.revision for r in script.walk_revisions()}
     assert len(script.get_heads()) == 1
 
 

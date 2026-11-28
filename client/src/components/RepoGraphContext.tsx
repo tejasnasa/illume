@@ -22,7 +22,7 @@ export function isChatPath(path: string | null): boolean {
  * which is a form rather than a view of the code.
  */
 export function isVeiledPath(path: string | null): boolean {
-  return Boolean(path && /\/repo\/[^/]+\/(graph|settings)\/?$/.test(path));
+  return Boolean(path && /\/(repo|share)\/[^/]+\/(graph|settings)\/?$/.test(path));
 }
 
 /**

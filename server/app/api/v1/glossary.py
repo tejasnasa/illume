@@ -92,48 +92,32 @@ def _initial(name: str) -> str:
     return first if "A" <= first <= "Z" else OTHER_INITIAL
 
 
-@router.get("/{repo_id}/glossary", response_model=GlossaryListResponse)
-async def browse_glossary(
-    request: Request,
+async def load_glossary_page(
+    db: AsyncSession,
     repo_id: uuid.UUID,
-    page: PageNumber = 1,
-    page_size: int = Query(50, ge=1, le=100),
-    file_path: Annotated[
-        str | None,
-        Query(description="Filter entries by file path (exact match)"),
-        NoControlCharacters,
-    ] = None,
-    letter: Annotated[
-        Initial | None,
-        Query(description="Only names starting with this letter; # for the rest"),
-    ] = None,
-    db: AsyncSession = Depends(get_async_db),
+    page: int,
+    page_size: int,
+    file_path: str | None,
+    letter: str | None,
 ) -> GlossaryListResponse:
     """Browse glossary entries alphabetically with pagination.
 
+    Shared by the owner's route and the public share route. The caller has
+    already established who may see the repository.
+
     Args:
-        request: Request carrying the authenticated user ID in state.
+        db: Async database session.
         repo_id: ID of the repository whose glossary to browse.
         page: 1-indexed page number.
-        page_size: Entries per page (max 100).
+        page_size: Entries per page.
         file_path: Optional exact file-path filter.
-        letter: Optional first-letter filter, case-insensitive. ``#`` keeps
-            names that start with anything but an ASCII letter.
-        db: Async database session.
+        letter: Optional first-letter filter; ``#`` keeps names that start
+            with anything but an ASCII letter.
 
     Returns:
         Paginated entries plus total count, and the initials present before
         the letter filter applies.
-
-    Raises:
-        HTTPException: 401 if unauthenticated, 404 if the repo is not found.
     """
-    user_id = getattr(request.state, "user_id", None)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-
-    await get_repo_for_user(repo_id, user_id, db)
-
     # Rows named after the parser's fallback predate the builder filter and can
     # still be in the table; excluding them here keeps them out of both the page
     # and the count that drives pagination.
@@ -178,6 +162,96 @@ async def browse_glossary(
     )
 
 
+@router.get("/{repo_id}/glossary", response_model=GlossaryListResponse)
+async def browse_glossary(
+    request: Request,
+    repo_id: uuid.UUID,
+    page: PageNumber = 1,
+    page_size: int = Query(50, ge=1, le=100),
+    file_path: Annotated[
+        str | None,
+        Query(description="Filter entries by file path (exact match)"),
+        NoControlCharacters,
+    ] = None,
+    letter: Annotated[
+        Initial | None,
+        Query(description="Only names starting with this letter; # for the rest"),
+    ] = None,
+    db: AsyncSession = Depends(get_async_db),
+) -> GlossaryListResponse:
+    """Browse glossary entries alphabetically with pagination.
+
+    Args:
+        request: Request carrying the authenticated user ID in state.
+        repo_id: ID of the repository whose glossary to browse.
+        page: 1-indexed page number.
+        page_size: Entries per page (max 100).
+        file_path: Optional exact file-path filter.
+        letter: Optional first-letter filter, case-insensitive. ``#`` keeps
+            names that start with anything but an ASCII letter.
+        db: Async database session.
+
+    Returns:
+        Paginated entries plus total count, and the initials present before
+        the letter filter applies.
+
+    Raises:
+        HTTPException: 401 if unauthenticated, 404 if the repo is not found.
+    """
+    user_id = getattr(request.state, "user_id", None)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    await get_repo_for_user(repo_id, user_id, db)
+    return await load_glossary_page(db, repo_id, page, page_size, file_path, letter)
+
+
+async def search_glossary_entries(
+    db: AsyncSession, repo_id: uuid.UUID, q: str, page: int, page_size: int
+) -> GlossaryListResponse:
+    """Search glossary entries by name or definition substring.
+
+    Shared by the owner's route and the public share route. The caller has
+    already established who may see the repository.
+
+    Args:
+        db: Async database session.
+        repo_id: ID of the repository whose glossary to search.
+        q: Case-insensitive substring matched against name and definition.
+        page: 1-indexed page number.
+        page_size: Entries per page.
+
+    Returns:
+        Paginated matching entries plus total count.
+    """
+    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    pattern = f"%{escaped}%"
+
+    base_query = select(GlossaryEntry).where(
+        GlossaryEntry.repository_id == repo_id,
+        GlossaryEntry.name != "<anonymous>",
+        or_(
+            GlossaryEntry.name.ilike(pattern, escape="\\"),
+            GlossaryEntry.definition.ilike(pattern, escape="\\"),
+        ),
+    )
+
+    count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
+    total: int = count_result.scalar_one()
+
+    rows_result = await db.execute(
+        base_query.order_by(GlossaryEntry.name).offset((page - 1) * page_size).limit(page_size)
+    )
+    entries = rows_result.scalars().all()
+
+    return GlossaryListResponse(
+        entries=[GlossaryEntryResponse.model_validate(e) for e in entries],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
 @router.get("/{repo_id}/glossary/search", response_model=GlossaryListResponse)
 async def search_glossary(
     request: Request,
@@ -215,30 +289,4 @@ async def search_glossary(
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     await get_repo_for_user(repo_id, user_id, db)
-
-    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    pattern = f"%{escaped}%"
-
-    base_query = select(GlossaryEntry).where(
-        GlossaryEntry.repository_id == repo_id,
-        GlossaryEntry.name != "<anonymous>",
-        or_(
-            GlossaryEntry.name.ilike(pattern, escape="\\"),
-            GlossaryEntry.definition.ilike(pattern, escape="\\"),
-        ),
-    )
-
-    count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
-    total: int = count_result.scalar_one()
-
-    rows_result = await db.execute(
-        base_query.order_by(GlossaryEntry.name).offset((page - 1) * page_size).limit(page_size)
-    )
-    entries = rows_result.scalars().all()
-
-    return GlossaryListResponse(
-        entries=[GlossaryEntryResponse.model_validate(e) for e in entries],
-        total=total,
-        page=page,
-        page_size=page_size,
-    )
+    return await search_glossary_entries(db, repo_id, q, page, page_size)

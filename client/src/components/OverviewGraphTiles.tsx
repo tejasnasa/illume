@@ -38,10 +38,10 @@ function riskOf(value: string | null | undefined): RiskKey {
  * Renders nothing until the layout has the graph, so a failed graph fetch
  * leaves the header without the tile rather than showing zeros.
  *
- * @param repoNumber The repository's user-scoped number, for the graph link.
+ * @param basePath Where the repository's pages live, for the graph link.
  * @returns The tile, or null.
  */
-export function RiskSpread({ repoNumber }: { repoNumber: number }) {
+export function RiskSpread({ basePath }: { basePath: string }) {
   const graph = useRepoGraph();
   const counts = useMemo(() => {
     const c: Record<RiskKey, number> = { critical: 0, caution: 0, safe: 0 };
@@ -55,7 +55,7 @@ export function RiskSpread({ repoNumber }: { repoNumber: number }) {
 
   return (
     <Link
-      href={`/repo/${repoNumber}/graph`}
+      href={`${basePath}/graph`}
       aria-label={`Risk spread across ${total} files: ${summary}. Open the graph.`}
       className="ghost flex w-full flex-col gap-2.5 rounded-sm border border-(--border) bg-(--card) px-4 py-3.5 text-(--muted-foreground) sm:w-115"
     >
@@ -148,14 +148,14 @@ function sketch(graph: Graph) {
 /**
  * The dependency-graph tile: a flat sketch of the graph and its size.
  *
- * @param repoNumber The repository's user-scoped number, for the graph link.
+ * @param basePath Where the repository's pages live, for the graph link.
  * @returns The tile, or null when there is no graph.
  */
 export function GraphTile({
-  repoNumber,
+  basePath,
   className = "",
 }: {
-  repoNumber: number;
+  basePath: string;
   className?: string;
 }) {
   const graph = useRepoGraph();
@@ -164,7 +164,7 @@ export function GraphTile({
 
   return (
     <Link
-      href={`/repo/${repoNumber}/graph`}
+      href={`${basePath}/graph`}
       className={`panel group flex flex-col overflow-hidden text-(--foreground) hover:border-(--border-strong) ${className}`}
     >
       <div className="relative h-52.5 bg-[#060608]">

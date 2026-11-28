@@ -34,7 +34,9 @@ pytestmark = pytest.mark.smoke
 # ``/api/v1/repository/{repo_id}/conversations``.
 # 50 -> 53 with the per-file detail route, account deletion (``DELETE /auth/me``)
 # and the repository card's graph thumbnail.
-EXPECTED_API_ROUTE_COUNT = 53
+# 53 -> 66 with the owner's share-link routes (status, on, regenerate, off) and the nine
+# public read-only routes under ``/api/v1/share/{token}``.
+EXPECTED_API_ROUTE_COUNT = 66
 
 EXPECTED_TAGS = {
     "agent",
@@ -67,6 +69,9 @@ REPRESENTATIVE_PATHS = {
     "/api/v1/repository/{repo_id}/guide",
     "/api/v1/repository/{repo_id}/ownership",
     "/api/v1/repository/{repo_id}/stats",
+    "/api/v1/repository/{repo_id}/share",
+    "/api/v1/share/{token}",
+    "/api/v1/share/{token}/graph",
     "/api/v1/repository/{repo_id}/chat",
     "/api/v1/repository/{repo_id}/chat/stream",
     "/api/v1/repository/{repo_id}/chat/{message_id}/changes",

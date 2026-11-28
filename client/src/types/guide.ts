@@ -7,7 +7,7 @@
  * Full onboarding guide: reading order, critical files, and architecture brief.
  */
 export default interface Guide {
-  repository_id: string;
+  repository_id?: string;
   reading_order: {
     position: number;
     file_path: string;
@@ -56,7 +56,7 @@ export default interface Guide {
  * Aggregated repository statistics for dashboard display.
  */
 export interface Stats {
-  repository_id: string;
+  repository_id?: string;
   total_files: number;
   total_loc: number;
   language_breakdown: {

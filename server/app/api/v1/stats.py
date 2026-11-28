@@ -48,32 +48,19 @@ class StatsResponse(BaseModel):
     total_dependencies: int
 
 
-@router.get("/{repo_id}/stats", response_model=StatsResponse)
-async def get_repository_stats(
-    request: Request,
-    repo_id: uuid.UUID,
-    db: AsyncSession = Depends(get_async_db),
-) -> StatsResponse:
-    """Aggregate file, language, ownership, and dependency stats.
+async def build_repository_stats(db: AsyncSession, repo_id: uuid.UUID) -> StatsResponse:
+    """Aggregate file, language, ownership, and dependency stats for a repository.
+
+    Shared by the owner's route and the public share route, so both report the
+    same numbers. The caller has already established who may see the repository.
 
     Args:
-        request: Request carrying the authenticated user ID in state.
-        repo_id: ID of the repository to summarize.
         db: Async database session.
+        repo_id: ID of the repository to summarize.
 
     Returns:
         Totals plus language breakdown and top-5 contributors.
-
-    Raises:
-        HTTPException: 401 if unauthenticated, 404 if the repo is not found.
     """
-
-    user_id = getattr(request.state, "user_id", None)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-
-    await get_repo_for_user(repo_id, user_id, db)
-
     file_stats_query = await db.execute(
         select(
             func.count(File.id).label("total_files"),
@@ -150,3 +137,30 @@ async def get_repository_stats(
         knowledge_silo_count=knowledge_silo_count,
         total_dependencies=total_dependencies,
     )
+
+
+@router.get("/{repo_id}/stats", response_model=StatsResponse)
+async def get_repository_stats(
+    request: Request,
+    repo_id: uuid.UUID,
+    db: AsyncSession = Depends(get_async_db),
+) -> StatsResponse:
+    """Aggregate file, language, ownership, and dependency stats.
+
+    Args:
+        request: Request carrying the authenticated user ID in state.
+        repo_id: ID of the repository to summarize.
+        db: Async database session.
+
+    Returns:
+        Totals plus language breakdown and top-5 contributors.
+
+    Raises:
+        HTTPException: 401 if unauthenticated, 404 if the repo is not found.
+    """
+    user_id = getattr(request.state, "user_id", None)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    await get_repo_for_user(repo_id, user_id, db)
+    return await build_repository_stats(db, repo_id)

@@ -150,6 +150,8 @@ function bracketSprite(node: { loc?: number }, color: string) {
  * @param graphData - Nodes and links for the force-graph canvas.
  * @param currentLevel - Active granularity ("file" or "symbol").
  * @param repoId - Repository number used for level-change navigation.
+ * @param basePath - Where the repository's pages live; defaults to the owner's `/repo/<repoId>`.
+ * @param readOnly - Leaves out what only the owner may use, such as the chat link.
  * @param github_url - Repository URL for source links in the detail card.
  * @param commitSha - Repository's ingested commit, pinned in source links.
  * @param branch - Repository's ingested branch, used when the commit is missing.
@@ -160,6 +162,8 @@ export default function GraphClient({
   graphData,
   currentLevel,
   repoId,
+  basePath = `/repo/${repoId}`,
+  readOnly = false,
   github_url,
   commitSha,
   branch,
@@ -169,6 +173,8 @@ export default function GraphClient({
   guide: Guide | null;
   currentLevel: string;
   repoId: string;
+  basePath?: string;
+  readOnly?: boolean;
   github_url: string;
   commitSha?: string | null;
   branch?: string | null;
@@ -340,7 +346,7 @@ export default function GraphClient({
     if (level === currentLevel) return;
     select(null);
     setIsLoading(true);
-    router.push(`/repo/${repoId}/graph?level=${level}`);
+    router.push(`${basePath}/graph?level=${level}`);
   };
 
   /** Clears the level-switch veil once fresh graph data arrives. */
@@ -595,6 +601,8 @@ export default function GraphClient({
           imports={neighbours.imports}
           currentLevel={currentLevel}
           repoNumber={repoId}
+          basePath={basePath}
+          readOnly={readOnly}
           github_url={github_url}
           commitSha={commitSha}
           branch={branch}

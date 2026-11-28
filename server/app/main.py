@@ -26,6 +26,7 @@ from app.api.v1 import (
     ownership,
     push,
     repository,
+    share,
     stats,
     ws,
 )
@@ -73,6 +74,7 @@ app.include_router(file_detail.router)
 app.include_router(github_proxy.router)
 app.include_router(contact.router)
 app.include_router(push.router)
+app.include_router(share.router)
 
 # Added after the other middleware, so the bare-path rewrite runs before them and
 # before routing.

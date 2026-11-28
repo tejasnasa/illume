@@ -6,12 +6,28 @@
 
 import { GetFileDetail } from "@/api/fileDetail";
 import { GetOwnership } from "@/api/ownership";
-import { FileNode, TreeNode } from "@/types/explorer";
+import { SHARE_LOADERS } from "@/lib/shareClient";
+import { FileDetail, FileNode, TreeNode } from "@/types/explorer";
 import Graph from "@/types/graph";
 import Guide from "@/types/guide";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import FileDetailCard from "./ui/FileDetailCard";
+import FileDetailCard, { type FileOwnership } from "./ui/FileDetailCard";
 import FileTreePanel, { ReadingOrderBar } from "./ui/FileTreePanel";
+
+/** How the explorer loads what it shows beside the graph for the selected file. */
+export interface ExplorerLoaders {
+  /** The file's symbols and recent commits. */
+  fileDetail: (key: string, path: string) => Promise<FileDetail | null>;
+  /** The file's ownership record, or null when it has none. */
+  ownership: (key: string, path: string) => Promise<FileOwnership | null>;
+}
+
+/** The owner's loaders: server actions that forward the session cookie. */
+const OWNER_LOADERS: ExplorerLoaders = {
+  fileDetail: (id, path) => GetFileDetail(id, path),
+  ownership: async (id, path) =>
+    (await GetOwnership(id, 1, 1, path)).files?.[0] ?? null,
+};
 
 /** Query parameter naming the selected file, so a selection can be linked to. */
 const FILE_PARAM = "file";
@@ -71,7 +87,9 @@ function usePerFile<T>(
   path: string | null,
   load: (repoId: string, path: string) => Promise<T | null>,
 ): { data: T | null; loading: boolean } {
-  const [reply, setReply] = useState<{ path: string; data: T | null } | null>(null);
+  const [reply, setReply] = useState<{ path: string; data: T | null } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!path) return;
@@ -87,7 +105,10 @@ function usePerFile<T>(
   }, [repoId, path, load]);
 
   const current = path !== null && reply?.path === path;
-  return { data: current ? reply.data : null, loading: path !== null && !current };
+  return {
+    data: current ? reply.data : null,
+    loading: path !== null && !current,
+  };
 }
 
 /**
@@ -103,7 +124,9 @@ function ancestorsOf(path: string): string[] {
 
 /** Reads a link endpoint as an id, whether or not a renderer has replaced it with a node. */
 function endpointId(end: unknown): string {
-  return typeof end === "object" && end !== null ? (end as { id: string }).id : String(end);
+  return typeof end === "object" && end !== null
+    ? (end as { id: string }).id
+    : String(end);
 }
 
 /**
@@ -118,6 +141,12 @@ function endpointId(end: unknown): string {
  * @param github_url - Repository URL for outbound source links.
  * @param repoId - ID used for ownership lookups.
  * @param repoNumber - User-scoped repository number, for internal links.
+ * @param basePath - Overrides the internal links' base, e.g. `/share/<key>`.
+ * @param readOnly - Leaves out what only the owner may use, such as the chat link.
+ * @param source - Where per-file detail comes from: the owner's routes (the
+ *   default) or a share link's public routes, keyed by `repoId`. A name rather
+ *   than the loader functions themselves, because a server page cannot pass
+ *   functions to a client component.
  * @param commitSha - Repository's ingested commit, pinned in source links.
  * @param branch - Repository's ingested branch, used when the commit is missing.
  * @param initialPath - The file named by the address, if any.
@@ -129,6 +158,9 @@ export default function ExplorerClient({
   github_url,
   repoId,
   repoNumber,
+  basePath,
+  readOnly = false,
+  source = "owner",
   commitSha,
   branch,
   initialPath = null,
@@ -137,7 +169,10 @@ export default function ExplorerClient({
   guide: Guide | null;
   github_url: string;
   repoId: string;
-  repoNumber: number;
+  repoNumber?: number;
+  basePath?: string;
+  readOnly?: boolean;
+  source?: "owner" | "share";
   commitSha?: string | null;
   branch?: string | null;
   initialPath?: string | null;
@@ -182,14 +217,20 @@ export default function ExplorerClient({
   /** Annotation text keyed by file path. */
   const annotationMap = useMemo(
     () =>
-      new Map((guide?.reading_order ?? []).map((entry) => [entry.file_path, entry.annotation])),
+      new Map(
+        (guide?.reading_order ?? []).map((entry) => [
+          entry.file_path,
+          entry.annotation,
+        ]),
+      ),
     [guide],
   );
 
   /** Nested tree derived from the flat graph node list. */
   const fileTree = useMemo(() => buildTree(files), [files]);
 
-  const firstFile = (initialPath && byPath.get(initialPath)) || orderedFiles[0] || null;
+  const firstFile =
+    (initialPath && byPath.get(initialPath)) || orderedFiles[0] || null;
   const [selectedFile, setSelectedFile] = useState<FileNode | null>(firstFile);
 
   /** Top-level directories, plus the way to the first selection, start open. */
@@ -203,15 +244,9 @@ export default function ExplorerClient({
   });
 
   const selectedPath = selectedFile?.path ?? null;
-  const ownership = usePerFile(
-    repoId,
-    selectedPath,
-    useCallback(
-      async (id: string, path: string) => (await GetOwnership(id, 1, 1, path)).files?.[0] ?? null,
-      [],
-    ),
-  );
-  const detail = usePerFile(repoId, selectedPath, GetFileDetail);
+  const loaders = source === "share" ? SHARE_LOADERS : OWNER_LOADERS;
+  const ownership = usePerFile(repoId, selectedPath, loaders.ownership);
+  const detail = usePerFile(repoId, selectedPath, loaders.fileDetail);
 
   // The address names the selected file, without adding history entries.
   useEffect(() => {
@@ -270,7 +305,8 @@ export default function ExplorerClient({
    * @param index - Position in the ordered reading list.
    */
   const navigateToPage = (index: number) => {
-    const file = orderedFiles[Math.max(0, Math.min(orderedFiles.length - 1, index))];
+    const file =
+      orderedFiles[Math.max(0, Math.min(orderedFiles.length - 1, index))];
     if (file) select(file);
   };
 
@@ -305,6 +341,8 @@ export default function ExplorerClient({
             isLoadingDetail={detail.loading}
             githubUrl={github_url}
             repoNumber={repoNumber}
+            basePath={basePath}
+            readOnly={readOnly}
             commitSha={commitSha}
             branch={branch}
             importers={neighbours.importers.get(selectedFile.id) ?? []}

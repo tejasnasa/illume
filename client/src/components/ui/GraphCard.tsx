@@ -66,6 +66,8 @@ function splitPath(path: string): { dir: string; base: string } {
  * @param imports Nodes the selected one depends on.
  * @param currentLevel The active graph level ("file" or "symbol").
  * @param repoNumber The repository's number, for the chat and explorer links.
+ * @param basePath Overrides the links' base, e.g. `/share/<key>` for a shared view.
+ * @param readOnly Leaves out the link into the chat.
  * @param github_url The repository base URL for the GitHub link.
  * @param commitSha The ingested commit, which the link pins to when set.
  * @param branch Repository's ingested branch, used when the SHA is missing.
@@ -81,6 +83,8 @@ export default function GraphCard({
   imports,
   currentLevel,
   repoNumber,
+  basePath = `/repo/${repoNumber}`,
+  readOnly = false,
   github_url,
   commitSha,
   branch,
@@ -94,6 +98,8 @@ export default function GraphCard({
   imports: Neighbour[];
   currentLevel: string;
   repoNumber: string;
+  basePath?: string;
+  readOnly?: boolean;
   github_url: string;
   commitSha?: string | null;
   branch?: string | null;
@@ -113,10 +119,10 @@ export default function GraphCard({
     : importers.slice(0, IMPORTERS_PREVIEW);
   const visibleImports = imports.slice(0, IMPORTS_LIMIT);
 
-  const chatHref = `/repo/${repoNumber}/chat?q=${encodeURIComponent(
+  const chatHref = `${basePath}/chat?q=${encodeURIComponent(
     `What does ${selectedNode.path} do, and what depends on it?`,
   )}`;
-  const explorerHref = `/repo/${repoNumber}/explorer?file=${encodeURIComponent(
+  const explorerHref = `${basePath}/explorer?file=${encodeURIComponent(
     selectedNode.path,
   )}`;
 
@@ -272,12 +278,14 @@ export default function GraphCard({
       </div>
 
       <div className="flex flex-col gap-2">
-        <Link
-          href={chatHref}
-          className="cta rounded-sm bg-(--primary) px-3.5 py-2.5 text-center font-pixel text-[13px] tracking-[0.04em] text-(--primary-foreground)"
-        >
-          Ask about this {noun} →
-        </Link>
+        {!readOnly && (
+          <Link
+            href={chatHref}
+            className="cta rounded-sm bg-(--primary) px-3.5 py-2.5 text-center font-pixel text-[13px] tracking-[0.04em] text-(--primary-foreground)"
+          >
+            Ask about this {noun} →
+          </Link>
+        )}
         <div className="flex gap-2">
           <Link
             href={explorerHref}

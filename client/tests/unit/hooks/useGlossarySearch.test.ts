@@ -383,3 +383,28 @@ describe("reset", () => {
     expect(result.current.form.getValues("query")).toBe("");
   });
 });
+
+describe("search against a shared view", () => {
+  it("searches the public route without credentials", async () => {
+    const base = `${BACKEND_URL}/api/v1/share/${"s".repeat(43)}`;
+    const seen: { url: URL; cookie: string | null }[] = [];
+    server.use(
+      http.get(`${base}/glossary/search`, ({ request }) => {
+        seen.push({ url: new URL(request.url), cookie: request.headers.get("cookie") });
+        return HttpResponse.json(PAGE);
+      }),
+    );
+    const { useGlossarySearch } = await import("@/hooks/useGlossarySearch");
+    const { result } = renderHook(() => useGlossarySearch("ignored-key", base));
+
+    await act(async () => {
+      result.current.form.setValue("query", "cache");
+      await result.current.onSubmit();
+    });
+
+    await waitFor(() => expect(result.current.results).toEqual(PAGE));
+    expect(seen).toHaveLength(1);
+    expect(seen[0].url.searchParams.get("q")).toBe("cache");
+    expect(seen[0].cookie).toBeNull();
+  });
+});

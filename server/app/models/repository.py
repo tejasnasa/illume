@@ -39,6 +39,7 @@ class Repository(Base):
             "next_sync_at",
             postgresql_where=text("auto_update_enabled"),
         ),
+        Index("ix_repositories_share_token_hash", "share_token_hash", unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -114,3 +115,8 @@ class Repository(Base):
         Integer, nullable=False, server_default=text("0")
     )
     last_sync_summary: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # SHA-256 hex digest of the read-only share token. Only the digest is kept,
+    # so the link cannot be recovered from the database; ``None`` means sharing
+    # is off. Unique, so a token resolves to at most one repository.
+    share_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

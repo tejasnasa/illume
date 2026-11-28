@@ -37,7 +37,7 @@ sequenceDiagram
 
 `dispatch` reads the token through `_resolve_token`: the `access_token` cookie if present, otherwise an `Authorization: Bearer <token>` header. The cookie wins because it cannot be read by page scripts.
 
-- **Public paths.** A path starting with any of `/healthz`, `/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/logout`, `/api/v1/auth/github`, `/api/v1/auth/github/callback`, `/api/v1/contact`, `/api/v1/ws` or `/openapi.json` passes through. If a valid token happens to be present, `request.state.user_id` is still set, so the contact form can attribute a signed-in submission; an invalid token on a public path is ignored.
+- **Public paths.** A path starting with any of `/healthz`, `/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/logout`, `/api/v1/auth/github`, `/api/v1/auth/github/callback`, `/api/v1/contact`, `/api/v1/ws` or `/openapi.json`, or **`/api/v1/share/`** (with its trailing slash, so `/api/v1/shareX` is not public), passes through. If a valid token happens to be present, `request.state.user_id` is still set, so the contact form can attribute a signed-in submission; an invalid token on a public path is ignored.
 - **The MCP path.** `MCP_PATH` and paths beneath it pass through, matched exactly rather than by prefix, because MCP callers authenticate with their own token (see [the MCP server](../mcp/server.md)).
 - **Everything else.** No token is `401 {"detail": "Not authenticated"}`; a token that fails to decode or has expired is `401 {"detail": "Invalid or expired token"}`. Otherwise the user id goes on `request.state.user_id`.
 
@@ -124,13 +124,25 @@ Every cookie is set with `httponly=True`, `samesite="lax"`, `secure` when `ENVIR
 | push tokens               | `push_tokens`, plain Expo push tokens  | [the mobile app](../mobile/overview.md)              |
 | operator keys and secrets | the server environment                 | [environment variables](../reference/environment.md) |
 
+## Read-only share links
+
+An owner can switch on a read-only link for one analysed repository. Anyone holding it can view the analysis without an account. It is the only part of the API where a stranger reads a user's data, so it is deliberately narrow.
+
+- **The credential.** `secrets.token_urlsafe(32)`, 256 bits, shown to the owner once (in the response of the call that mints it). The database keeps only its SHA-256 digest in `repositories.share_token_hash` (unique index) and the mint time in `shared_at`; a `NULL` digest means sharing is off. See [`sharing.py`](../../server/app/services/sharing.py).
+- **Lookup.** The path token is checked for shape (43 URL-safe characters), hashed and looked up. A malformed, unknown, regenerated or disabled token is the same `404` with the same body, so a probe learns nothing. Regenerating or turning sharing off invalidates the old link at once, and a re-ingest keeps the link working because the replacement row inherits the digest.
+- **What it exposes.** The summary (name, GitHub URL, branch, commit, status, stack, brief), the guide and reading order, stats, recent activity, the glossary, the file and symbol graph, per-file ownership (contributor names but **not their commit emails**) and per-file symbols and recent commits. That includes file paths, symbol names and the names of commit authors, so for a private repository the link reveals its structure to whoever gets it.
+- **What it never exposes.** The owner's id, email, name, avatar, GitHub token, AI settings, usage counters, conversations and chat; the repository's internal id; the export; any control. Public handlers never read the owner's stored GitHub token or AI key, never call GitHub and never call a model. Chat and MCP stay owner-only.
+- **Rate limit.** Every public route counts against a fixed-window Redis counter keyed on the client address, 120 requests a minute (`SHARE_REQUESTS_PER_MINUTE` in [`share_limits.py`](../../server/app/services/share_limits.py)), because the graph route has no cache and no node cap. Over the limit is `429` with `Retry-After`. It fails open when Redis is unreachable. The address is the first `X-Forwarded-For` entry when present, else the socket peer: the web server forwards the visitor's address there, and nginx in front of the API appends its own peer after it, so the last entry would put every server-rendered visit in one bucket. A caller can send any value, so this throttles honest clients rather than stopping a determined one.
+- **Owner controls.** Four routes under `/api/v1/repository/{repo_id}/share` use `get_repo_for_user`; see the [API reference](../api.md#repositories).
+- **Web client.** `/share/[token]` is public (`proxy.ts` protects only `/dashboard`, `/repo` and `/settings`), sends `noindex` and `no-referrer`, and sends no cookie to the API.
+
 ## Known security issues
 
 These are present in the code today. They are listed so they are not extended, and so they can be fixed opportunistically.
 
 1. **Prefix matching of public paths.** `any(path.startswith(public) ...)` means any path that _begins with_ a public path is public. `/api/v1/auth/github` makes `/api/v1/auth/githubX` public, and `/api/v1/ws` makes every future route under `/api/v1/ws...` public. No current route is exposed this way, but a new route added under one of those prefixes would silently skip authentication.
 2. **Token in a query string.** The WebSocket accepts `?token=`, and the mobile deep-link callback puts the JWT in the redirect URL. Query strings end up in proxy and server access logs and in browser history.
-3. **No rate limiting.** Login, register, the OAuth callback and the contact form have no rate limit or lockout, so passwords can be guessed online at whatever rate the server sustains.
+3. **No rate limiting on accounts.** (The public share routes are limited; see above.) Login, register, the OAuth callback and the contact form have no rate limit or lockout, so passwords can be guessed online at whatever rate the server sustains.
 4. **No OAuth `state` nonce.** `state` carries the deep-link target, not a random value bound to the browser session, so the callback cannot detect a login started elsewhere (login CSRF: an attacker can complete their own GitHub login in a victim's browser and sign the victim into the attacker's account).
 5. **Linking by email.** A GitHub login whose verified primary email matches an existing password account takes over that account and replaces its GitHub token. This is safe only as far as GitHub's email verification is.
 6. **A broad GitHub scope.** `repo` grants write access to every repository the user can reach.

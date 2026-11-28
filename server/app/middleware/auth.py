@@ -66,6 +66,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
             "/api/v1/auth/github",
             "/api/v1/auth/github/callback",
             "/api/v1/contact",
+            # Read-only share links: the token in the path is the credential. The
+            # trailing slash keeps `/api/v1/shareX` behind the cookie.
+            "/api/v1/share/",
             "/api/v1/ws",
             "/openapi.json",
         ]

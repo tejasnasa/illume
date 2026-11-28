@@ -28,22 +28,23 @@ Path alias `@/*` maps to `src/*`. The only environment variable is `NEXT_PUBLIC_
 
 ## Routes
 
-| Route                 | File                              | Access    | What it shows                                                                                                         |
-| --------------------- | --------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `/`                   | `app/page.tsx`                    | public    | the landing page: hero constellation, features, walkthrough, FAQ                                                      |
-| `/login`              | `app/login/page.tsx`              | public    | GitHub sign-in beside a live graph                                                                                    |
-| `/contact`            | `app/contact/page.tsx`            | public    | the contact form                                                                                                      |
-| `/mobile`             | `app/mobile/page.tsx`             | public    | download page for the Android app                                                                                     |
-| `/docs`, `/docs/...`  | `app/docs/`                       | public    | these documents; see [the docs site](docs-site.md)                                                                    |
-| `/dashboard`          | `app/dashboard/page.tsx`          | signed in | the repository collection, the free-tier banner, adding a repository                                                  |
-| `/settings`           | `app/settings/page.tsx`           | signed in | account, AI credentials, free-tier allowance, agent settings, MCP tokens, account deletion                            |
-| `/repo/[id]`          | `app/repo/[id]/page.tsx`          | signed in | while ingesting, the live pipeline board; when ready, the overview: brief, stats, where to start, risky files, owners |
-| `/repo/[id]/explorer` | `app/repo/[id]/explorer/page.tsx` | signed in | the file tree with reading order, and a selected file's risk, owners, symbols, history and neighbourhood              |
-| `/repo/[id]/glossary` | `app/repo/[id]/glossary/page.tsx` | signed in | the glossary, paginated, with an A to Z rail and search                                                               |
-| `/repo/[id]/graph`    | `app/repo/[id]/graph/page.tsx`    | signed in | the 3D dependency graph; see [rendering](../graph/rendering.md)                                                       |
-| `/repo/[id]/chat`     | `app/repo/[id]/chat/page.tsx`     | signed in | conversations, presets, streamed agent answers, the live graph                                                        |
-| `/repo/[id]/settings` | `app/repo/[id]/settings/page.tsx` | signed in | auto-update, the analysed version, export, re-ingest and delete                                                       |
-| `/dev/pipeline`       | `app/dev/pipeline/page.tsx`       | public    | a harness that replays recorded ingest frames through the real pipeline board                                         |
+| Route                 | File                              | Access    | What it shows                                                                                                          |
+| --------------------- | --------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `/`                   | `app/page.tsx`                    | public    | the landing page: hero constellation, features, walkthrough, FAQ                                                       |
+| `/login`              | `app/login/page.tsx`              | public    | GitHub sign-in beside a live graph                                                                                     |
+| `/contact`            | `app/contact/page.tsx`            | public    | the contact form                                                                                                       |
+| `/mobile`             | `app/mobile/page.tsx`             | public    | download page for the Android app                                                                                      |
+| `/docs`, `/docs/...`  | `app/docs/`                       | public    | these documents; see [the docs site](docs-site.md)                                                                     |
+| `/dashboard`          | `app/dashboard/page.tsx`          | signed in | the repository collection, the free-tier banner, adding a repository                                                   |
+| `/settings`           | `app/settings/page.tsx`           | signed in | account, AI credentials, free-tier allowance, agent settings, MCP tokens, account deletion                             |
+| `/repo/[id]`          | `app/repo/[id]/page.tsx`          | signed in | while ingesting, the live pipeline board; when ready, the overview: brief, stats, where to start, risky files, owners  |
+| `/repo/[id]/explorer` | `app/repo/[id]/explorer/page.tsx` | signed in | the file tree with reading order, and a selected file's risk, owners, symbols, history and neighbourhood               |
+| `/repo/[id]/glossary` | `app/repo/[id]/glossary/page.tsx` | signed in | the glossary, paginated, with an A to Z rail and search                                                                |
+| `/repo/[id]/graph`    | `app/repo/[id]/graph/page.tsx`    | signed in | the 3D dependency graph; see [rendering](../graph/rendering.md)                                                        |
+| `/repo/[id]/chat`     | `app/repo/[id]/chat/page.tsx`     | signed in | conversations, presets, streamed agent answers, the live graph                                                         |
+| `/repo/[id]/settings` | `app/repo/[id]/settings/page.tsx` | signed in | auto-update, the read-only share link, the analysed version, export, re-ingest and delete                              |
+| `/share/[token]`      | `app/share/[token]/page.tsx`      | public    | a shared repository, read-only: the overview, plus `graph`, `explorer` and `glossary` beneath it; no chat or settings  |
+| `/dev/pipeline`       | `app/dev/pipeline/page.tsx`       | public    | a harness that replays recorded ingest frames through the real pipeline board                                          |
 
 `[id]` is the repository's `repo_number`, not its UUID. Pages that call UUID-keyed endpoints first load the repository to get its `id`.
 
@@ -52,6 +53,12 @@ Every route has a `loading.tsx` skeleton, so navigation streams immediately. `ap
 ### The repository layout
 
 [`app/repo/[id]/layout.tsx`](../../client/src/app/repo/%5Bid%5D/layout.tsx) is a server component shared by every repository route. It loads the repository and its file-level graph once, wraps the children in `RepoGraphProvider` ([`RepoGraphContext.tsx`](../../client/src/components/RepoGraphContext.tsx)) so client pages can read the graph without fetching it again, and renders `RepoNavbar` and `BackgroundGraph`. On the graph and settings routes the background is veiled; on the chat route it gives way to the chat's own live graph.
+
+### Shared views
+
+[`app/share/[token]/layout.tsx`](../../client/src/app/share/%5Btoken%5D/layout.tsx) is the shell of the public, read-only view. It resolves the link through [`api/share.ts`](../../client/src/api/share.ts), which sends no cookie, and renders `ShareNavbar`, a "Read-only shared view" banner with a sign-up link, and the same ambient graph. Its metadata sets `robots: { index: false }` and `referrer: "no-referrer"`. A wrong or switched-off link is `notFound()`, caught by `app/share/not-found.tsx`; a repository still being analysed (summary status, or a 409) and a rate limit (429) get their own `ShareNotice`.
+
+The pages reuse the owner's presentational components rather than copying them: `RepoOverview`, `GlossaryView`, `GraphClient` and `ExplorerClient` take a `basePath` (where internal links point) and a `readOnly` flag (no chat links), and the explorer takes `source="share"` so its per-file requests go to the public routes without credentials (a string rather than loader functions, because a server page cannot pass functions to a client component). The owner's pages pass `/repo/<number>` and keep working unchanged.
 
 ## Authentication
 

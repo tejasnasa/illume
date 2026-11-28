@@ -34,7 +34,12 @@ interface Props {
   detail: FileDetail | null;
   isLoadingDetail: boolean;
   githubUrl: string;
-  repoNumber: number;
+  /** The owner's repository number; builds `basePath` when that is not given. */
+  repoNumber?: number;
+  /** Where the repository's pages live: `/repo/<n>` or `/share/<key>`. */
+  basePath?: string;
+  /** Hides what only the owner may use, such as the chat link. */
+  readOnly?: boolean;
   commitSha?: string | null;
   branch?: string | null;
   annotation: string | null;
@@ -196,6 +201,8 @@ function NeighbourList({
  * @param isLoadingDetail When true, the symbol and history cards show their loading state.
  * @param githubUrl Repository URL used for the GitHub link.
  * @param repoNumber The repository's user-scoped number, for internal links.
+ * @param basePath Overrides the internal links' base, e.g. for a shared view.
+ * @param readOnly Leaves out the link into the chat.
  * @param commitSha The ingested commit, which the GitHub link pins to when set.
  * @param branch Repository's ingested branch, used when the SHA is missing.
  * @param annotation The reading-order note for the file, if any.
@@ -213,6 +220,8 @@ export default function FileDetailCard({
   isLoadingDetail,
   githubUrl,
   repoNumber,
+  basePath = `/repo/${repoNumber}`,
+  readOnly = false,
   commitSha,
   branch,
   annotation,
@@ -256,14 +265,16 @@ export default function FileDetailCard({
             </div>
           </div>
           <div className="flex flex-wrap gap-2 font-pixel text-[13px]">
+            {!readOnly && (
+              <Link
+                href={`${basePath}/chat?q=${encodeURIComponent(question)}`}
+                className="cta rounded-sm bg-(--primary) px-4 py-2.75 tracking-[0.04em] text-(--primary-foreground)"
+              >
+                Ask about this file →
+              </Link>
+            )}
             <Link
-              href={`/repo/${repoNumber}/chat?q=${encodeURIComponent(question)}`}
-              className="cta rounded-sm bg-(--primary) px-4 py-2.75 tracking-[0.04em] text-(--primary-foreground)"
-            >
-              Ask about this file →
-            </Link>
-            <Link
-              href={`/repo/${repoNumber}/graph`}
+              href={`${basePath}/graph`}
               className="ghost rounded-sm border border-(--input) px-3.5 py-2.75 text-zinc-300 uppercase"
             >
               Graph
@@ -298,7 +309,7 @@ export default function FileDetailCard({
               Neighbourhood
             </h3>
             <Link
-              href={`/repo/${repoNumber}/graph`}
+              href={`${basePath}/graph`}
               className="font-pixel text-xs tracking-[0.06em] text-(--accent) uppercase hover:underline"
             >
               Open 3D <span aria-hidden="true">→</span>

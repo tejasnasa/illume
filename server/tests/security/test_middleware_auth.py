@@ -23,6 +23,7 @@ PUBLIC_PREFIXES = [
     "/api/v1/auth/github",
     "/api/v1/auth/github/callback",
     "/api/v1/contact",
+    "/api/v1/share/",
     "/api/v1/ws",
     "/openapi.json",
 ]
@@ -115,6 +116,9 @@ class TestPrefixBypassProbing:
             "/api/v1/auth/loginXXX",
             "/api/v1/auth/register/../me",
             "/api/v1/contactXXX",
+            "/api/v1/shareX",
+            "/api/v1/share",
+            "/api/v1/shared/anything",
             "/api/v1/wsadmin",
             "/api/v1/ws/ingest/not-a-uuid",
             "/openapi.json.bak",
@@ -128,6 +132,22 @@ class TestPrefixBypassProbing:
             f"{path} returned {response.status_code}; a public prefix must not extend "
             f"to arbitrary suffixes"
         )
+
+    @pytest.mark.parametrize(
+        "path",
+        ["/api/v1/shareX", "/api/v1/share", "/api/v1/shared/abc", "/api/v1/SHARE/abc"],
+    )
+    async def test_the_share_prefix_ends_at_its_slash(self, anonymous, path):
+        """`/api/v1/share/` is public; a path that merely starts like it stays behind the cookie."""
+        response = await anonymous.get(path)
+
+        assert response.status_code == 401
+
+    async def test_the_share_routes_need_no_session(self, anonymous):
+        """A well-formed but unknown token reaches the handler, which answers 404, not 401."""
+        response = await anonymous.get("/api/v1/share/" + "a" * 43)
+
+        assert response.status_code == 404
 
     async def test_case_variant_of_public_prefix_is_not_public(self, anonymous):
         """Paths are case-sensitive, so /HEALTHZ is not /healthz."""

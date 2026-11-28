@@ -60,36 +60,27 @@ class FileDetailResponse(BaseModel):
     commits: list[FileCommit]
 
 
-@router.get("/{repo_id}/file", response_model=FileDetailResponse)
-async def get_file_detail(
-    request: Request,
-    repo_id: uuid.UUID,
-    path: str = Query(min_length=1, max_length=1024),
-    commits: int = Query(default=3, ge=0, le=20),
-    db: AsyncSession = Depends(get_async_db),
+async def load_file_detail(
+    db: AsyncSession, repo_id: uuid.UUID, path: str, commits: int
 ) -> FileDetailResponse:
-    """Return a file's symbols and the most recent commits that touched it.
+    """Load a file's symbols and the most recent commits that touched it.
+
+    Shared by the owner's route and the public share route. The caller has
+    already established who may see the repository.
 
     Args:
-        request: Request carrying the authenticated user ID in state.
+        db: Async database session.
         repo_id: ID of the repository.
         path: Repository-relative path of the file.
         commits: The most commits to return.
-        db: Async database session.
 
     Returns:
         The file's functions, classes and methods sorted by line, and up to
         ``commits`` commits whose changed files include ``path``.
 
     Raises:
-        HTTPException: 401 if unauthenticated, 404 if the repo or the file is
-            not found.
+        HTTPException: 404 if the file is not found.
     """
-    user_id = getattr(request.state, "user_id", None)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    await get_repo_for_user(repo_id, user_id, db)
-
     file_id = (
         await db.execute(select(File.id).where(File.repository_id == repo_id, File.path == path))
     ).scalar_one_or_none()
@@ -141,3 +132,35 @@ async def get_file_detail(
             for commit in commit_rows
         ],
     )
+
+
+@router.get("/{repo_id}/file", response_model=FileDetailResponse)
+async def get_file_detail(
+    request: Request,
+    repo_id: uuid.UUID,
+    path: str = Query(min_length=1, max_length=1024),
+    commits: int = Query(default=3, ge=0, le=20),
+    db: AsyncSession = Depends(get_async_db),
+) -> FileDetailResponse:
+    """Return a file's symbols and the most recent commits that touched it.
+
+    Args:
+        request: Request carrying the authenticated user ID in state.
+        repo_id: ID of the repository.
+        path: Repository-relative path of the file.
+        commits: The most commits to return.
+        db: Async database session.
+
+    Returns:
+        The file's functions, classes and methods sorted by line, and up to
+        ``commits`` commits whose changed files include ``path``.
+
+    Raises:
+        HTTPException: 401 if unauthenticated, 404 if the repo or the file is
+            not found.
+    """
+    user_id = getattr(request.state, "user_id", None)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    await get_repo_for_user(repo_id, user_id, db)
+    return await load_file_detail(db, repo_id, path, commits)

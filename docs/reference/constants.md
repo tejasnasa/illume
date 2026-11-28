@@ -162,6 +162,7 @@ The prune task is scheduled daily at 03:40 (`crontab(hour=3, minute=40)`) in the
 | `MCP_MODEL_CALLS_PER_MINUTE`  | 20         | `mcp/limits.py`            | calls that reach a model                                                                    |
 | `MCP_FREE_CALLS_PER_DAY`      | 300        | `mcp/limits.py`            | free-tier daily cap                                                                         |
 | `MCP_ASK_PER_HOUR`            | 20         | `mcp/limits.py`            | `ask_illume` calls                                                                          |
+| `SHARE_REQUESTS_PER_MINUTE`   | 120        | `services/share_limits.py` | requests to the public share routes per client address                                      |
 | `SINGLE_SHOT_TIMEOUT_SECONDS` | 120        | `mcp/ask.py`               | quick and auto answers; agents get their own timeout plus `AGENT_TIMEOUT_MARGIN_SECONDS` 15 |
 | `ANSWER_PROGRESS_SECONDS`     | 5          | `mcp/ask.py`               | progress notification interval                                                              |
 | `PUSH_TIMEOUT_SECONDS`        | 10         | `services/push.py`         | Expo push delivery                                                                          |

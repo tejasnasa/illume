@@ -14,6 +14,8 @@ import { PAGER_BUTTON } from "./ui/pager";
  *
  * @param repoId - ID of the repository whose glossary to search.
  * @param repoNumber - User-scoped repository number, for chat links.
+ * @param apiBase - Where searches go instead of the owner's route, for a shared view.
+ * @param readOnly - Drops the chat suggestion, which a shared view cannot offer.
  * @param countLine - The idle summary under the heading.
  * @param children - Default glossary content shown when idle.
  * @param github_url - Repository URL for source links in entries.
@@ -24,6 +26,8 @@ import { PAGER_BUTTON } from "./ui/pager";
 export default function GlossarySearch({
   repoId,
   repoNumber,
+  apiBase,
+  readOnly = false,
   countLine,
   children,
   github_url,
@@ -32,6 +36,8 @@ export default function GlossarySearch({
 }: {
   repoId: string;
   repoNumber?: number;
+  apiBase?: string;
+  readOnly?: boolean;
   countLine?: string;
   children: React.ReactNode;
   github_url: string;
@@ -39,7 +45,7 @@ export default function GlossarySearch({
   branch?: string | null;
 }) {
   const { form, onSubmit, results, page, loading, error, goToPage, reset } =
-    useGlossarySearch(repoId);
+    useGlossarySearch(repoId, apiBase);
   const isSearching = results !== null;
   const lastPage = results ? Math.max(1, Math.ceil(results.total / results.page_size)) : 1;
 
@@ -131,7 +137,9 @@ export default function GlossarySearch({
           {results.entries.length === 0 ? (
             <p className="m-0 rounded-md border border-dashed border-white/12 p-12 text-center font-pixel text-sm text-(--muted-foreground)">
               No terms match.{" "}
-              {repoNumber !== undefined ? (
+              {readOnly ? (
+                "Try another word."
+              ) : repoNumber !== undefined ? (
                 <Link href={`/repo/${repoNumber}/chat`} className="text-(--accent) hover:underline">
                   Try the chat instead.
                 </Link>

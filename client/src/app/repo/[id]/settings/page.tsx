@@ -2,6 +2,7 @@
  * Repository settings route.
  * @module RepoSettingsPage
  */
+import { getShareStatus } from "@/actions/shareLink";
 import { GetRepository } from "@/api/repository";
 import RepoSettings from "@/components/RepoSettings";
 import { redirect } from "next/navigation";
@@ -23,6 +24,7 @@ export default async function RepoSettingsPage({
   const { id } = await params;
   const repo = await GetRepository(Number(id));
   if (repo.status !== "ready" && repo.status !== "failed") redirect(`/repo/${id}`);
+  const share = await getShareStatus(repo.id);
 
   return (
     <div className="mx-auto flex w-full max-w-260 flex-col px-4 pt-11 pb-16 sm:px-6">
@@ -37,7 +39,7 @@ export default async function RepoSettingsPage({
           Repository <span className="gradient-text">settings</span>
         </h1>
       </header>
-      <RepoSettings repo={repo} />
+      <RepoSettings repo={repo} shareStatus={share.ok ? share.status : null} />
     </div>
   );
 }
