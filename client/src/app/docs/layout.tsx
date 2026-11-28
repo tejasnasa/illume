@@ -6,6 +6,7 @@
  */
 import SiteNavbar from "@/components/SiteNavbar";
 import { DocsNav } from "@/components/docs/DocsNav";
+import { KeepHashInView } from "@/components/docs/KeepHashInView";
 import { listDocSections } from "@/lib/docs";
 import "./docs.css";
 
@@ -24,6 +25,7 @@ export default function DocsLayout({
   return (
     <div className="min-h-dvh text-(--foreground)">
       <SiteNavbar />
+      <KeepHashInView />
       <div className="mx-auto grid w-full max-w-340 grid-cols-1 items-start px-4 pt-16 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-12">
         <aside className="border-b border-white/10 py-6 lg:sticky lg:top-16 lg:h-[calc(100dvh-4rem)] lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-b-0 lg:py-8 lg:pr-5 custom-scrollbar">
           <DocsNav sections={listDocSections()} />

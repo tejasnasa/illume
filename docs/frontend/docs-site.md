@@ -86,6 +86,8 @@ So **code links in the docs always point at `main` on GitHub**. A link to a file
 
 Mermaid is imported dynamically after the component mounts, so it is never in the initial bundle and never runs on the server. Until it loads, or if a diagram fails to parse, the source stays visible as a `<pre>`. Diagrams use Mermaid's dark theme with `securityLevel: "strict"` and `startOnLoad: false`. A diagram is fitted to the column (never enlarged beyond its natural width) and opens full-screen at natural size from its Expand label or a click, with zoom from 0.25× to 4× in 1.25× steps and drag to pan.
 
+A diagram's drawing is rarely the height of its source text, so each one that renders moves everything below it. The browser jumps to a URL's `#heading` before that happens, which would leave the heading off screen. `KeepHashInView` re-aligns the heading whenever the page's height changes, for four seconds after a page or hash change, and stops the moment the reader scrolls, clicks or presses a key.
+
 The site uses Mermaid 12. Labels containing `( ) [ ] { } : ; , / # < > " @ |` must be quoted, `end` and `graph` are not valid node ids, line breaks are `<br/>`, sequence messages cannot contain `;` or `#`, `erDiagram` attribute types are single words, and `stateDiagram-v2` state names cannot contain colons. A diagram that breaks these rules renders as its source text.
 
 ## The sidebar
