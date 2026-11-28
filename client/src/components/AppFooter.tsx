@@ -40,6 +40,9 @@ export default function AppFooter() {
           <Link href="/contact" className={linkClass}>
             Contact
           </Link>
+          <Link href="/privacy" className={linkClass}>
+            Privacy
+          </Link>
           {SOCIALS.map(({ href, label }) => (
             <a
               key={label}

@@ -34,6 +34,7 @@ Path alias `@/*` maps to `src/*`. The only environment variable is `NEXT_PUBLIC_
 | `/login`              | `app/login/page.tsx`              | public    | GitHub sign-in beside a live graph                                                                                     |
 | `/contact`            | `app/contact/page.tsx`            | public    | the contact form                                                                                                       |
 | `/mobile`             | `app/mobile/page.tsx`             | public    | download page for the Android app                                                                                      |
+| `/privacy`            | `app/privacy/page.tsx`            | public    | the privacy policy, including how to delete an account                                                                 |
 | `/docs`, `/docs/...`  | `app/docs/`                       | public    | these documents; see [the docs site](docs-site.md)                                                                     |
 | `/dashboard`          | `app/dashboard/page.tsx`          | signed in | the repository collection, the free-tier banner, adding a repository; when empty, a card opening the sample repository |
 | `/settings`           | `app/settings/page.tsx`           | signed in | account, AI credentials, free-tier allowance, agent settings, MCP tokens, account deletion                             |

@@ -105,6 +105,7 @@ const FOOTER_COLUMNS: {
       { label: "Get the mobile app", href: "/mobile" },
       { label: "Login", href: "/login" },
       { label: "Contact", href: "/contact" },
+      { label: "Privacy", href: "/privacy" },
     ],
   },
 ];
