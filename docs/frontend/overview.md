@@ -35,7 +35,7 @@ Path alias `@/*` maps to `src/*`. The only environment variable is `NEXT_PUBLIC_
 | `/contact`            | `app/contact/page.tsx`            | public    | the contact form                                                                                                       |
 | `/mobile`             | `app/mobile/page.tsx`             | public    | download page for the Android app                                                                                      |
 | `/docs`, `/docs/...`  | `app/docs/`                       | public    | these documents; see [the docs site](docs-site.md)                                                                     |
-| `/dashboard`          | `app/dashboard/page.tsx`          | signed in | the repository collection, the free-tier banner, adding a repository                                                   |
+| `/dashboard`          | `app/dashboard/page.tsx`          | signed in | the repository collection, the free-tier banner, adding a repository; when empty, a card opening the sample repository |
 | `/settings`           | `app/settings/page.tsx`           | signed in | account, AI credentials, free-tier allowance, agent settings, MCP tokens, account deletion                             |
 | `/repo/[id]`          | `app/repo/[id]/page.tsx`          | signed in | while ingesting, the live pipeline board; when ready, the overview: brief, stats, where to start, risky files, owners  |
 | `/repo/[id]/explorer` | `app/repo/[id]/explorer/page.tsx` | signed in | the file tree with reading order, and a selected file's risk, owners, symbols, history and neighbourhood               |
@@ -59,6 +59,10 @@ Every route has a `loading.tsx` skeleton, so navigation streams immediately. `ap
 [`app/share/[token]/layout.tsx`](../../client/src/app/share/%5Btoken%5D/layout.tsx) is the shell of the public, read-only view. It resolves the link through [`api/share.ts`](../../client/src/api/share.ts), which sends no cookie, and renders `ShareNavbar`, a "Read-only shared view" banner with a sign-up link, and the same ambient graph. Its metadata sets `robots: { index: false }` and `referrer: "no-referrer"`. A wrong or switched-off link is `notFound()`, caught by `app/share/not-found.tsx`; a repository still being analysed (summary status, or a 409) and a rate limit (429) get their own `ShareNotice`.
 
 The pages reuse the owner's presentational components rather than copying them: `RepoOverview`, `GlossaryView`, `GraphClient` and `ExplorerClient` take a `basePath` (where internal links point) and a `readOnly` flag (no chat links), and the explorer takes `source="share"` so its per-file requests go to the public routes without credentials (a string rather than loader functions, because a server page cannot pass functions to a client component). The owner's pages pass `/repo/<number>` and keep working unchanged.
+
+### The sample repository
+
+[`lib/sample.ts`](../../client/src/lib/sample.ts) holds `SAMPLE_SHARE_URL`, the share link of a sample repository the operator has analysed and shared. The landing page's "Try it on a real repo" button and "Sample repository" footer link, the public navbar's "Sample" link and the empty dashboard's "Explore a sample repository" card all open it, so a visitor can see a finished analysis before signing up or adding a repository. It is a constant, not an environment variable: set it to the real `/share/<token>` path once, and never regenerate or switch off that link, or they all lead to the "link not available" page. Re-analysing the sample keeps its link.
 
 ## Authentication
 

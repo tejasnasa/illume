@@ -28,6 +28,29 @@ describe("landing page", () => {
     }
   });
 
+  it("always offers the sample repository in the hero", () => {
+    render(<Home />);
+
+    const link = screen.getByRole("link", { name: /try it on a real repo/i });
+
+    expect(link.getAttribute("href")).toMatch(/^\/share\/.+/);
+  });
+
+  it("links the sample repository from the navigation and the footer", () => {
+    render(<Home />);
+
+    const hero = screen.getByRole("link", { name: /try it on a real repo/i });
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    const footer = screen.getByRole("navigation", { name: "Product" });
+
+    for (const scope of [nav, footer]) {
+      const link = Array.from(scope.querySelectorAll("a")).find((a) =>
+        /^sample/i.test(a.textContent ?? ""),
+      );
+      expect(link).toHaveAttribute("href", hero.getAttribute("href"));
+    }
+  });
+
   it("renders every feature card", () => {
     render(<Home />);
 

@@ -15,6 +15,7 @@ import HowItWorks from "@/components/landing/HowItWorks";
 import { EndCta, Faq, Tour } from "@/components/landing/LandingExtras";
 import Logo from "@/components/ui/Logo";
 import SystemStatus from "@/components/SystemStatus";
+import { SAMPLE_SHARE_URL } from "@/lib/sample";
 import Link from "next/link";
 
 const STATS: {
@@ -78,6 +79,7 @@ const FOOTER_COLUMNS: {
       { label: "Features", href: "#features" },
       { label: "How it works", href: "#how-it-works" },
       { label: "The tour", href: "#tour" },
+      { label: "Sample repository", href: SAMPLE_SHARE_URL },
       { label: "FAQ", href: "#faq" },
     ],
   },
@@ -277,6 +279,12 @@ export default function Home() {
               >
                 See it in action <span aria-hidden="true">↓</span>
               </a>
+              <Link
+                href={SAMPLE_SHARE_URL}
+                className="ghost inline-flex items-center gap-3 rounded-sm border border-(--accent)/50 bg-(--background)/60 px-7 py-4 font-pixel text-[17px] tracking-[0.04em] text-(--accent)"
+              >
+                Try it on a real repo <span aria-hidden="true">↗</span>
+              </Link>
             </div>
           </section>
         </div>
@@ -487,7 +495,8 @@ export default function Home() {
               Beyond the browser
             </p>
             <h2 className="m-0 font-pixel text-[clamp(1.8rem,3.4vw,2.8rem)] leading-[1.05] tracking-[-0.02em]">
-              On your phone, <span className="gradient-text">in your editor</span>
+              On your phone,{" "}
+              <span className="gradient-text">in your editor</span>
             </h2>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -499,7 +508,9 @@ export default function Home() {
                 <p className="m-0 font-pixel text-[13px] tracking-[0.12em] text-(--chart-2)">
                   {item.tag}
                 </p>
-                <h3 className="m-0 font-pixel text-2xl font-normal">{item.title}</h3>
+                <h3 className="m-0 font-pixel text-2xl font-normal">
+                  {item.title}
+                </h3>
                 <p className="m-0 grow text-[15px] leading-relaxed text-zinc-400">
                   {item.body}
                 </p>
