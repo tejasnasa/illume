@@ -1,6 +1,6 @@
 # The docs site
 
-These documents are plain Markdown files in [`docs/`](../) at the repository root, and the web client publishes them at `/docs`. The same files render on GitHub unchanged: the site asks them for no special syntax, and maps GitHub-style relative links to site URLs when it renders them. This page explains how the files become pages, how links and diagrams are handled, how the sidebar is ordered, the checks that keep the docs consistent, and how to write a new page.
+These documents are plain Markdown files in [`docs/`](../) at the repository root, and the web client publishes them at `/docs`. The same files render on GitHub unchanged: the site asks them for no special syntax, and maps GitHub-style relative links to site URLs when it renders them. This page explains how the files become pages, how links and diagrams are handled, how the sidebar is ordered, how search works, the checks that keep the docs consistent, and how to write a new page.
 
 ## Terms used on this page
 
@@ -20,20 +20,28 @@ flowchart LR
   A --> M["DocsMarkdown<br/>remark-gfm, rehype plugins"]
   M --> MER["Mermaid, client side"]
   NAV --> DN["DocsNav"]
+  L --> IDX["lib/docsSearch.ts<br/>one entry per section"]
+  IDX --> JSON["/docs/search.json<br/>built once"]
+  JSON -->|"fetched on first open"| DS["DocsSearch<br/>MiniSearch in the browser"]
 ```
 
-| File                                                                                    | Role                                                                                                                                                                 |
-| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`lib/docs.ts`](../../client/src/lib/docs.ts)                                           | finds the folder, lists and reads docs, extracts title, summary and headings, groups the sidebar, rewrites links, estimates reading time, places a doc for its pager |
-| [`app/docs/layout.tsx`](../../client/src/app/docs/layout.tsx)                           | the shell: site navbar, sidebar (a dropdown on phones), content column                                                                                               |
-| [`app/docs/page.tsx`](../../client/src/app/docs/page.tsx)                               | `/docs`, rendered from `README.md`                                                                                                                                   |
-| [`app/docs/[...slug]/page.tsx`](../../client/src/app/docs/%5B...slug%5D/page.tsx)       | every other doc; `dynamicParams = false`, so an unknown slug is a 404                                                                                                |
-| [`components/docs/DocArticle.tsx`](../../client/src/components/docs/DocArticle.tsx)     | breadcrumb, reading time, body, previous and next links, the outline                                                                                                 |
-| [`components/docs/DocsMarkdown.tsx`](../../client/src/components/docs/DocsMarkdown.tsx) | the Markdown pipeline and element overrides                                                                                                                          |
-| [`components/docs/rehypeMermaid.ts`](../../client/src/components/docs/rehypeMermaid.ts) | lifts `mermaid` fences out before syntax highlighting                                                                                                                |
-| [`components/docs/Mermaid.tsx`](../../client/src/components/docs/Mermaid.tsx)           | renders diagrams in the browser, with an expanded zoom-and-pan view                                                                                                  |
-| [`components/docs/DocsNav.tsx`](../../client/src/components/docs/DocsNav.tsx)           | the sidebar with a title filter                                                                                                                                      |
-| [`components/docs/DocsOutline.tsx`](../../client/src/components/docs/DocsOutline.tsx)   | "On this page", highlighting the section being read                                                                                                                  |
+| File                                                                                        | Role                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`lib/docs.ts`](../../client/src/lib/docs.ts)                                               | finds the folder, lists and reads docs, extracts title, summary and headings, groups the sidebar, rewrites links, estimates reading time, places a doc for its pager |
+| [`app/docs/layout.tsx`](../../client/src/app/docs/layout.tsx)                               | the shell: site navbar, search button, sidebar (a dropdown on phones), content column                                                                                |
+| [`app/docs/page.tsx`](../../client/src/app/docs/page.tsx)                                   | `/docs`, rendered from `README.md`                                                                                                                                   |
+| [`app/docs/[...slug]/page.tsx`](../../client/src/app/docs/%5B...slug%5D/page.tsx)           | every other doc; `dynamicParams = false`, so an unknown slug is a 404                                                                                                |
+| [`components/docs/DocArticle.tsx`](../../client/src/components/docs/DocArticle.tsx)         | breadcrumb, reading time, body, previous and next links, the outline                                                                                                 |
+| [`components/docs/DocsMarkdown.tsx`](../../client/src/components/docs/DocsMarkdown.tsx)     | the Markdown pipeline and element overrides                                                                                                                          |
+| [`components/docs/rehypeMermaid.ts`](../../client/src/components/docs/rehypeMermaid.ts)     | lifts `mermaid` fences out before syntax highlighting                                                                                                                |
+| [`components/docs/Mermaid.tsx`](../../client/src/components/docs/Mermaid.tsx)               | renders diagrams in the browser, with an expanded zoom-and-pan view                                                                                                  |
+| [`components/docs/DocsNav.tsx`](../../client/src/components/docs/DocsNav.tsx)               | the sidebar                                                                                                                                                          |
+| [`lib/docsSearch.ts`](../../client/src/lib/docsSearch.ts)                                   | cuts every doc into sections for the search index                                                                                                                    |
+| [`app/docs/search.json/route.ts`](../../client/src/app/docs/search.json/route.ts)           | serves the index, built once at build time                                                                                                                           |
+| [`lib/docsSearchClient.ts`](../../client/src/lib/docsSearchClient.ts)                       | searches the index in the browser, groups results, cuts excerpts                                                                                                     |
+| [`components/docs/DocsSearch.tsx`](../../client/src/components/docs/DocsSearch.tsx)         | the search button and dialog                                                                                                                                         |
+| [`components/docs/KeepHashInView.tsx`](../../client/src/components/docs/KeepHashInView.tsx) | holds a linked heading in place while diagrams render                                                                                                                |
+| [`components/docs/DocsOutline.tsx`](../../client/src/components/docs/DocsOutline.tsx)       | "On this page", highlighting the section being read                                                                                                                  |
 
 The docs folder is found by `resolveDocsDir`, which tries `../docs` and then `docs` relative to the working directory (`client/` under `next dev`, `next build` and Vitest), and requires a `README.md` inside. Files are read at build time, so **a doc edit needs a rebuild** to appear on the deployed site; `next dev` picks edits up on reload.
 
@@ -109,6 +117,18 @@ The site uses Mermaid 12. Labels containing `( ) [ ] { } : ; , / # < > " @ |` mu
 
 The "Interfaces" title is referenced by name in a unit test.
 
+## Search
+
+The search button sits above the sidebar, and Ctrl K (⌘K on a Mac) or `/` opens it from anywhere in the docs. It searches every section of every page, not just titles.
+
+**The index.** `buildSearchIndex` in `lib/docsSearch.ts` cuts each doc at its `##` and `###` headings, deeper headings staying in their parent's section, and the text above the first heading becomes an entry under the page title. Each entry holds the link to its heading, the page title, the sidebar group, the heading and the section's prose as plain text. Code blocks and diagrams are left out: they make up much of the volume and rarely match what a reader types. Table cells, list items and quotes are kept as text, and code spans keep their underscores. Heading ids use the same slugger as the page, so every result lands on a heading that exists. The route at `/docs/search.json` is `force-static`, so the index is built with the site; it is about 750 KB, roughly 240 KB compressed.
+
+**Loading.** The dialog fetches the index the first time it opens, or when the button is hovered or focused, and keeps it for the rest of the visit. Ordinary page loads never download it. A failed fetch shows a retry.
+
+**Matching.** MiniSearch ranks a match in the page title above one in a heading, and a heading above body text (boosts 3 and 2). Every word matches as a prefix, so `embed` finds "embeddings"; words of five letters or more also forgive one typo. Shorter words do not, because a typo there mostly matches other real words ("rate" and "race"). A query of several words first wants sections containing all of them, and falls back to any of them when none do.
+
+**Results.** At most 20 sections, at most 4 from one page, grouped by page in the order each page first ranked. Each shows its heading and an excerpt of about 170 characters around the first match, with the matched words highlighted. The input is a combobox: arrows move the selection, Enter opens it, Escape closes the dialog and returns focus to the button. On phones the dialog fills the screen.
+
 ## Checks
 
 [`client/tests/unit/lib/docs.test.ts`](../../client/tests/unit/lib/docs.test.ts) runs over the real `docs/` folder:
@@ -120,6 +140,8 @@ The "Interfaces" title is referenced by name in a unit test.
 - `readDoc` rejects slugs with `..`, absolute paths and unknown names, and the link rewriter handles every case in the table above.
 
 Links to repository files are not checked; a renamed source file leaves a dead GitHub link.
+
+[`client/tests/unit/lib/docsSearch.test.ts`](../../client/tests/unit/lib/docsSearch.test.ts) builds the real index and checks that it covers every doc, that every result links to a heading that exists, and that it stays under 1.5 MB, alongside the sectioning, ranking and excerpt rules.
 
 ```bash
 cd client
@@ -142,7 +164,9 @@ npx vitest run tests/unit/lib/docs.test.ts
 - **Build-time reads.** Fast static pages, but the deployed site lags the files until the client is rebuilt.
 - **Links point at `main`.** Code links cannot follow a branch.
 - **Client-rendered diagrams.** Mermaid runs in the browser, so diagrams appear a moment after the text and are not in the static HTML.
-- **No search beyond titles.** The sidebar filter matches titles only.
+- **A whole-site index in the browser.** Search needs no server or third-party service and works offline once loaded, but the first search downloads about 240 KB, and the index grows with the docs.
+- **Prose only.** Code blocks and diagrams are not searchable, so a name that appears only inside a code sample is not found.
+- **Words, not meaning.** Search matches words and prefixes, not ideas: "how do updates run" finds sections using those words, not the sync page as such.
 
 ## Related documentation
 
