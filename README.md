@@ -137,7 +137,7 @@ Create a token under Settings, then add the server to your MCP client:
 }
 ```
 
-For a client that can only start a local command, use the stdio launcher in [`mcp-local/`](mcp-local/README.md).
+For a client that can only start a local command, use the stdio launcher, published on PyPI as `illume-mcp`: `ILLUME_MCP_TOKEN=ilm_... uvx illume-mcp`. See [`mcp-local/`](mcp-local/README.md).
 
 ## Tests
 

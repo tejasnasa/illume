@@ -25,11 +25,12 @@ flowchart TD
   SMOKE --> LIVE["the deployed site and /mcp"]
 ```
 
-| Workflow         | File                                                       | Triggers                                            | Concurrency                                 |
-| ---------------- | ---------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------- |
-| CI               | [`ci.yml`](../../.github/workflows/ci.yml)                 | `pull_request`, `push` to `main`, cron `17 3 * * *` | `ci-{ref}`, a new push cancels the old run  |
-| Deploy Backend   | [`deploy.yml`](../../.github/workflows/deploy.yml)         | `workflow_run` of CI, completed, on `main`          | none                                        |
-| Production Smoke | [`prod-smoke.yml`](../../.github/workflows/prod-smoke.yml) | cron `43 4 * * *`, `workflow_dispatch`              | `prod-smoke`, never cancels a run in flight |
+| Workflow             | File                                                         | Triggers                                            | Concurrency                                  |
+| -------------------- | ------------------------------------------------------------ | --------------------------------------------------- | -------------------------------------------- |
+| CI                   | [`ci.yml`](../../.github/workflows/ci.yml)                   | `pull_request`, `push` to `main`, cron `17 3 * * *` | `ci-{ref}`, a new push cancels the old run   |
+| Deploy Backend       | [`deploy.yml`](../../.github/workflows/deploy.yml)           | `workflow_run` of CI, completed, on `main`          | none                                         |
+| Production Smoke     | [`prod-smoke.yml`](../../.github/workflows/prod-smoke.yml)   | cron `43 4 * * *`, `workflow_dispatch`              | `prod-smoke`, never cancels a run in flight  |
+| Publish MCP launcher | [`publish-mcp.yml`](../../.github/workflows/publish-mcp.yml) | a pushed tag `mcp-v*`                               | `publish-mcp`, never cancels a run in flight |
 
 ## CI
 
@@ -142,6 +143,16 @@ It has two steps of substance:
 2. **An MCP probe in shell.** It signs in with the same account, deletes any token named `prod-smoke` left by a run that died early (so leftovers cannot fill the account's ten-token allowance), mints a 30-day MCP token, masks it in the log, and then over the stateless Streamable HTTP transport sends `initialize` (checking `serverInfo.name == "illume"`), `tools/list` (more than zero tools) and a `list_repositories` call whose text must contain `SMOKE_REPO_NAME`. Each response is a server-sent event stream, so the JSON-RPC message is read from the `data:` line. A `trap` revokes the token on any exit.
 
 On failure it uploads only `client/e2e-prod/playwright-report`. `test-results/` is never uploaded, and traces and video are off in that config, because a trace records the values typed into fields.
+
+## Publishing the MCP launcher
+
+[`publish-mcp.yml`](../../.github/workflows/publish-mcp.yml) releases [`mcp-local/`](../../mcp-local/README.md) when a tag such as `mcp-v1.0.1` is pushed. Three jobs run in order:
+
+1. **`build`** checks that the tag, `__version__` in `src/illume_mcp/__init__.py` and both `version` fields in `server.json` agree, then builds the wheel and sdist with `uv build` and runs `twine check`.
+2. **`pypi`** uploads them with PyPI trusted publishing, in the `pypi` GitHub environment. No PyPI token is stored; PyPI trusts this workflow file in this repository.
+3. **`registry`** downloads `mcp-publisher` (checked with cosign against the registry's release workflow), signs in with GitHub OIDC and publishes `server.json` as `io.github.tejasnasa/illume`. The registry confirms the PyPI package by finding `mcp-name: io.github.tejasnasa/illume` in its README, and a new release can take a minute to appear on PyPI, so the publish retries five times, 30 seconds apart.
+
+A version number can be uploaded to PyPI only once, so a failed `registry` job is re-run on its own, not by pushing the tag again.
 
 ## What these workflows do not do
 

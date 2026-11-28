@@ -29,6 +29,22 @@ Illume exposes everything it knows about a user's repositories to AI tools throu
 
 3. The tool calls `list_repositories` first, then any repository tool with the `repo` value it returned.
 
+A client that can only start a local command uses the stdio launcher in [`mcp-local/`](../../mcp-local/README.md), published on PyPI as `illume-mcp`. It reads the token from `ILLUME_MCP_TOKEN` and forwards everything to the hosted server unchanged:
+
+```json
+{
+  "mcpServers": {
+    "illume": {
+      "command": "uvx",
+      "args": ["illume-mcp"],
+      "env": { "ILLUME_MCP_TOKEN": "ilm_..." }
+    }
+  }
+}
+```
+
+The server is listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.tejasnasa/illume`, with both the remote endpoint and the PyPI package. [`mcp-local/server.json`](../../mcp-local/server.json) is the listing; [`publish-mcp.yml`](../operations/ci-cd.md#publishing-the-mcp-launcher) publishes both on a version tag.
+
 `GET /api/v1/auth/me` reports `mcp_enabled`, which the settings page uses to show or hide the section.
 
 ## Transport and mounting
