@@ -450,7 +450,7 @@ class TestGates:
         self, db_session, mcp_run_kit, world, mcp_client, redis_client
     ):
         use(mcp_run_kit, world, AnyModel("An answer."))
-        expiry = time.time() + 60
+        expiry = (time.time() + 60) * 1000  # slot scores are in milliseconds
         await redis_client.zadd(slot_key(world.user.id), {"a": expiry, "b": expiry})
         await redis_client.expire(slot_key(world.user.id), 60)
         try:
@@ -610,7 +610,7 @@ class TestParityWithTheStreamRoute:
         install(app, db_session, model, decider=decider)
         await authenticate(client, mcp_user)
         if state == "slots_full":
-            expiry = time.time() + 60
+            expiry = (time.time() + 60) * 1000  # slot scores are in milliseconds
             await redis_client.zadd(slot_key(mcp_user.id), {"a": expiry, "b": expiry})
             await redis_client.expire(slot_key(mcp_user.id), 60)
 

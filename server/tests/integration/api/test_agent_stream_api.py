@@ -829,7 +829,7 @@ class TestSlots:
     async def test_a_refused_request_leaves_no_run_behind(
         self, app, client, db_session, world, redis_client
     ):
-        expiry = time.time() + 60
+        expiry = (time.time() + 60) * 1000  # slot scores are in milliseconds
         await redis_client.zadd(slot_key(world.user.id), {"a": expiry, "b": expiry})
         await redis_client.expire(slot_key(world.user.id), 60)
         model = ScriptedModel([turn(finish("never"))])

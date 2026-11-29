@@ -25,13 +25,16 @@ SLOT_TTL_SECONDS = 960
 
 # Expired slots are pruned first, so a refused attempt changes nothing: it adds
 # no member and moves no expiry. The key's own TTL only tidies up an idle key.
+# Scores are in milliseconds: whole seconds would let a slot expire up to a
+# second early, depending on where in the second it was claimed.
 _ACQUIRE = """
-local now = tonumber(redis.call('TIME')[1])
-redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
+local t = redis.call('TIME')
+local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', '(' .. now)
 if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[1]) then
     return 0
 end
-redis.call('ZADD', KEYS[1], now + tonumber(ARGV[2]), ARGV[3])
+redis.call('ZADD', KEYS[1], now + tonumber(ARGV[2]) * 1000, ARGV[3])
 redis.call('EXPIRE', KEYS[1], ARGV[2])
 return 1
 """
