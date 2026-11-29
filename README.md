@@ -20,6 +20,8 @@ Illume reads a GitHub repository and turns it into an onboarding kit. You get an
 
 </div>
 
+https://github.com/user-attachments/assets/a068d39e-fa10-4b09-b9af-44f9c3d1087a
+
 ---
 
 ## Why
