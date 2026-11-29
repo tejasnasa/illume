@@ -1,10 +1,11 @@
 /**
  * Overview tiles drawn from the repository's file graph: the risk spread and
- * a flat map of the graph.
+ * a still picture of the graph.
  * @module OverviewGraphTiles
  */
 "use client";
 
+import PixelGraph from "@/components/PixelGraph";
 import { useRepoGraph } from "@/components/RepoGraphContext";
 import type Graph from "@/types/graph";
 import Link from "next/link";
@@ -51,7 +52,9 @@ export function RiskSpread({ basePath }: { basePath: string }) {
 
   if (!graph || graph.nodes.length === 0) return null;
   const total = graph.nodes.length;
-  const summary = RISK.map((r) => `${counts[r.key]} ${r.label.toLowerCase()}`).join(", ");
+  const summary = RISK.map(
+    (r) => `${counts[r.key]} ${r.label.toLowerCase()}`,
+  ).join(", ");
 
   return (
     <Link
@@ -87,66 +90,39 @@ export function RiskSpread({ basePath }: { basePath: string }) {
   );
 }
 
-const MAP_W = 360;
-const MAP_H = 210;
-const MAX_NODES = 240;
-const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+// The repository cards draw the same number of files, from the thumbnail route.
+const THUMB_FILES = 120;
 
 /**
- * Lays the graph out flat: the busiest files, clustered by directory.
- *
- * Each directory gets a centre on an ellipse, larger directories first, and
- * its files spiral out from that centre. It is a quick sketch of the real
- * graph's shape for the tile, not a force layout.
+ * Condenses the graph to its busiest files and the links between them, the
+ * same shape the repository cards draw, so a large repository stays legible.
  *
  * @param graph The file graph.
- * @returns Positioned nodes and the links between them.
+ * @returns A graph of at most {@link THUMB_FILES} files.
  */
-function sketch(graph: Graph) {
+function condense(graph: Graph): Graph {
   const nodes = [...graph.nodes]
     .sort((a, b) => b.fan_in + b.fan_out - (a.fan_in + a.fan_out))
-    .slice(0, MAX_NODES);
-
-  const groups = new Map<string, typeof nodes>();
-  for (const n of nodes) {
-    const list = groups.get(n.group) ?? [];
-    list.push(n);
-    groups.set(n.group, list);
-  }
-  const ordered = [...groups.values()].sort((a, b) => b.length - a.length);
-
-  const placed = new Map<string, { x: number; y: number; color: string; size: number }>();
-  ordered.forEach((members, gi) => {
-    const angle = (gi / ordered.length) * Math.PI * 2 - Math.PI / 2;
-    const ring = ordered.length === 1 ? 0 : gi === 0 ? 0.15 : 0.62;
-    const cx = MAP_W / 2 + Math.cos(angle) * ring * (MAP_W / 2 - 30);
-    const cy = MAP_H / 2 + Math.sin(angle) * ring * (MAP_H / 2 - 22);
-    members.forEach((n, i) => {
-      const r = 3.2 * Math.sqrt(i);
-      const a = i * GOLDEN;
-      placed.set(n.id, {
-        x: Math.max(4, Math.min(MAP_W - 4, cx + Math.cos(a) * r * 1.4)),
-        y: Math.max(4, Math.min(MAP_H - 4, cy + Math.sin(a) * r)),
-        color: RISK.find((k) => k.key === riskOf(n.criticality))!.color,
-        size: n.fan_in > 8 ? 4 : 3,
-      });
-    });
-  });
-
+    .slice(0, THUMB_FILES);
+  const kept = new Set(nodes.map((n) => n.id));
   // The 3D renderer swaps link endpoints for node objects in place, so accept both.
   const endpoint = (end: unknown) =>
-    typeof end === "object" && end !== null ? (end as { id: string }).id : (end as string);
-  const links = graph.links.flatMap((l) => {
-    const a = placed.get(endpoint(l.source));
-    const b = placed.get(endpoint(l.target));
-    return a && b ? [[a, b] as const] : [];
-  });
-
-  return { points: [...placed.values()], links };
+    typeof end === "object" && end !== null
+      ? (end as { id: string }).id
+      : (end as string);
+  const links = graph.links
+    .filter((l) => kept.has(endpoint(l.source)) && kept.has(endpoint(l.target)))
+    .map((l) => ({
+      ...l,
+      source: endpoint(l.source),
+      target: endpoint(l.target),
+    }));
+  return { ...graph, nodes, links };
 }
 
 /**
- * The dependency-graph tile: a flat sketch of the graph and its size.
+ * The dependency-graph tile: a still pixel frame of the repository's busiest
+ * files, drawn the way the repository cards draw theirs, and the graph's size.
  *
  * @param basePath Where the repository's pages live, for the graph link.
  * @returns The tile, or null when there is no graph.
@@ -159,7 +135,7 @@ export function GraphTile({
   className?: string;
 }) {
   const graph = useRepoGraph();
-  const drawn = useMemo(() => (graph ? sketch(graph) : null), [graph]);
+  const drawn = useMemo(() => (graph ? condense(graph) : null), [graph]);
   if (!graph || !drawn || graph.nodes.length === 0) return null;
 
   return (
@@ -168,36 +144,16 @@ export function GraphTile({
       className={`panel group flex flex-col overflow-hidden text-(--foreground) hover:border-(--border-strong) ${className}`}
     >
       <div className="relative h-52.5 bg-[#060608]">
-        <svg
-          viewBox={`0 0 ${MAP_W} ${MAP_H}`}
-          preserveAspectRatio="xMidYMid meet"
-          shapeRendering="crispEdges"
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full"
-        >
-          {drawn.links.map(([a, b], i) => (
-            <line
-              key={i}
-              x1={a.x}
-              y1={a.y}
-              x2={b.x}
-              y2={b.y}
-              stroke="#ffffff"
-              strokeOpacity={0.08}
-              strokeWidth={1}
-            />
-          ))}
-          {drawn.points.map((p, i) => (
-            <rect
-              key={i}
-              x={Math.round(p.x - p.size / 2)}
-              y={Math.round(p.y - p.size / 2)}
-              width={p.size}
-              height={p.size}
-              fill={p.color}
-            />
-          ))}
-        </svg>
+        <PixelGraph
+          source={drawn}
+          still
+          cell={3}
+          hubLabels={false}
+          focusLabel={false}
+          spreadX={0.4}
+          spreadY={0.42}
+          lightRadius={0.45}
+        />
         <span className="absolute top-3.5 left-4 font-pixel text-xs tracking-[0.12em] text-(--muted-foreground) uppercase">
           Dependency graph
         </span>

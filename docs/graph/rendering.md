@@ -160,7 +160,7 @@ In the explorer, `FileDetailCard` shows `NeighbourhoodGraph`: a constellation of
 `OverviewGraphTiles` on the repository overview reads the shared graph and shows:
 
 - `RiskSpread`: how many files are critical, caution or safe, linking to the graph page. Anything other than `critical` or `caution` counts as safe, matching the 3D colours.
-- `GraphTile`: a flat map of the graph.
+- `GraphTile`: a still `PixelGraph` frame of the 120 busiest files and the links between them, the same picture the repository cards draw, with the full file and edge counts beneath.
 
 Both render nothing until the layout has the graph, so a failed fetch hides the tiles rather than showing zeros.
 
