@@ -36,19 +36,29 @@ describe("landing page", () => {
     expect(link.getAttribute("href")).toMatch(/^\/share\/.+/);
   });
 
-  it("links the sample repository from the navigation and the footer", () => {
+  it("links the sample repository from the footer too", () => {
     render(<Home />);
 
     const hero = screen.getByRole("link", { name: /try it on a real repo/i });
-    const nav = screen.getByRole("navigation", { name: "Main" });
     const footer = screen.getByRole("navigation", { name: "Product" });
 
-    for (const scope of [nav, footer]) {
-      const link = Array.from(scope.querySelectorAll("a")).find((a) =>
+    expect(
+      Array.from(footer.querySelectorAll("a")).find((a) =>
         /^sample/i.test(a.textContent ?? ""),
-      );
-      expect(link).toHaveAttribute("href", hero.getAttribute("href"));
-    }
+      ),
+    ).toHaveAttribute("href", hero.getAttribute("href"));
+  });
+
+  it("points the navigation's Demo link at the video tour", () => {
+    render(<Home />);
+
+    const nav = screen.getByRole("navigation", { name: "Main" });
+
+    expect(
+      Array.from(nav.querySelectorAll("a")).find(
+        (a) => a.textContent === "Demo",
+      ),
+    ).toHaveAttribute("href", "/#tour");
   });
 
   it("renders every feature card", () => {

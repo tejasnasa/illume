@@ -274,15 +274,9 @@ export default function Home() {
               >
                 Get started <span aria-hidden="true">→</span>
               </Link>
-              <a
-                href="#tour"
-                className="ghost inline-flex items-center gap-3 rounded-sm border border-(--border-strong) bg-(--background)/60 px-7 py-4 font-pixel text-[17px] tracking-[0.04em] text-zinc-300"
-              >
-                See it in action <span aria-hidden="true">↓</span>
-              </a>
               <Link
                 href={SAMPLE_SHARE_URL}
-                className="ghost inline-flex items-center gap-3 rounded-sm border border-(--accent)/50 bg-(--background)/60 px-7 py-4 font-pixel text-[17px] tracking-[0.04em] text-(--accent)"
+                className="ghost inline-flex items-center gap-3 rounded-sm border border-(--border-strong) bg-(--background)/60 px-7 py-4 font-pixel text-[17px] tracking-[0.04em] text-zinc-300"
               >
                 Try it on a real repo <span aria-hidden="true">↗</span>
               </Link>
@@ -291,7 +285,7 @@ export default function Home() {
         </div>
       </div>
 
-      <div className="bg-(--background)/80">
+      <div className="border-y border-(--border) bg-(--background)/80">
         <dl className="m-0 flex flex-wrap">
           {STATS.map(({ n, label, desc, tone }) => (
             <div

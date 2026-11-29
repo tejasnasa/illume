@@ -51,6 +51,6 @@ describe("account menu", () => {
     const items = within(menu)
       .getAllByRole("menuitem")
       .map((item) => item.textContent);
-    expect(items).toEqual(["Settings", "Contact", "Log out"]);
+    expect(items).toEqual(["Settings", "Docs", "Contact", "Log out"]);
   });
 });

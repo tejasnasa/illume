@@ -63,7 +63,7 @@ The pages reuse the owner's presentational components rather than copying them: 
 
 ### The sample repository
 
-[`lib/sample.ts`](../../client/src/lib/sample.ts) holds `SAMPLE_SHARE_URL`, the share link of a sample repository the operator has analysed and shared. The landing page's "Try it on a real repo" button and "Sample repository" footer link, the public navbar's "Sample" link and the empty dashboard's "Explore a sample repository" card all open it, so a visitor can see a finished analysis before signing up or adding a repository. It is a constant, not an environment variable: set it to the real `/share/<token>` path once, and never regenerate or switch off that link, or they all lead to the "link not available" page. Re-analysing the sample keeps its link.
+[`lib/sample.ts`](../../client/src/lib/sample.ts) holds `SAMPLE_SHARE_URL`, the share link of a sample repository the operator has analysed and shared. The landing page's "Try it on a real repo" button and "Sample repository" footer link and the empty dashboard's "Explore a sample repository" card all open it, so a visitor can see a finished analysis before signing up or adding a repository. It is a constant, not an environment variable: set it to the real `/share/<token>` path once, and never regenerate or switch off that link, or they all lead to the "link not available" page. Re-analysing the sample keeps its link.
 
 ## Authentication
 

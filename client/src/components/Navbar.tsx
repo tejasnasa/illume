@@ -27,6 +27,7 @@ export function initials(name: string): string {
 
 const MENU_LINKS = [
   { href: "/settings", label: "Settings" },
+  { href: "/docs", label: "Docs" },
   { href: "/contact", label: "Contact" },
 ] as const;
 

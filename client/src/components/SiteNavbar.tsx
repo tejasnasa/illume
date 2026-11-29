@@ -1,7 +1,7 @@
 /**
  * The public site's top bar, shared by the landing page, the docs and the
- * signed-out contact page: wordmark, centred section links, the sample
- * repository, the GitHub star button and Login.
+ * signed-out contact page: wordmark, centred section links, the GitHub star
+ * button and Login.
  *
  * Fixed and 4rem tall: every page that renders it pads its content down by at least
  * that much. The section links are `/#…` rather than `#…`, and go through
@@ -11,14 +11,13 @@
  */
 import { GithubLogoIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
-import { SAMPLE_SHARE_URL } from "@/lib/sample";
 import GitHubStars from "./GitHubStars";
 import { Wordmark } from "./ui/Logo";
 
 const LINKS = [
   { href: "/#features", label: "Features" },
   { href: "/#how-it-works", label: "How it works" },
-  { href: SAMPLE_SHARE_URL, label: "Sample" },
+  { href: "/#tour", label: "Demo" },
   { href: "/docs", label: "Docs" },
   { href: "/contact", label: "Contact" },
 ] as const;
