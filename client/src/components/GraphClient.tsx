@@ -152,6 +152,8 @@ function bracketSprite(node: { loc?: number }, color: string) {
  * @param repoId - Repository number used for level-change navigation.
  * @param basePath - Where the repository's pages live; defaults to the owner's `/repo/<repoId>`.
  * @param readOnly - Leaves out what only the owner may use, such as the chat link.
+ * @param notice - Shown above the search panel, over the canvas, so a notice
+ *   never pushes the full-height view down.
  * @param github_url - Repository URL for source links in the detail card.
  * @param commitSha - Repository's ingested commit, pinned in source links.
  * @param branch - Repository's ingested branch, used when the commit is missing.
@@ -164,6 +166,7 @@ export default function GraphClient({
   repoId,
   basePath = `/repo/${repoId}`,
   readOnly = false,
+  notice,
   github_url,
   commitSha,
   branch,
@@ -175,6 +178,7 @@ export default function GraphClient({
   repoId: string;
   basePath?: string;
   readOnly?: boolean;
+  notice?: React.ReactNode;
   github_url: string;
   commitSha?: string | null;
   branch?: string | null;
@@ -487,6 +491,7 @@ export default function GraphClient({
       )}
 
       <div className="absolute top-5 left-5 z-10 flex w-[min(300px,calc(100%-40px))] flex-col gap-3">
+        {notice}
         <div className={panelClass}>
           <label className="relative block">
             <span

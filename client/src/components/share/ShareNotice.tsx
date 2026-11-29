@@ -4,7 +4,10 @@
  */
 import SiteNavbar from "@/components/SiteNavbar";
 import ReloadButton from "@/components/share/ReloadButton";
-import StatusScreen, { STATUS_GHOST, STATUS_PRIMARY } from "@/components/ui/StatusScreen";
+import StatusScreen, {
+  STATUS_GHOST,
+  STATUS_PRIMARY,
+} from "@/components/ui/StatusScreen";
 import Link from "next/link";
 
 /** Why a shared view cannot be shown. */
@@ -80,9 +83,7 @@ export default function ShareNotice({ kind }: { kind: ShareNoticeKind }) {
           command="illume open shared"
           code="429"
           title="Too many requests"
-          actions={
-            <ReloadButton>Try again</ReloadButton>
-          }
+          actions={<ReloadButton>Try again</ReloadButton>}
         >
           <p className="m-0">
             This address has made a lot of requests in the last minute. Wait a
@@ -95,11 +96,11 @@ export default function ShareNotice({ kind }: { kind: ShareNoticeKind }) {
           command="illume open shared"
           code="500"
           title="Could not load this repository"
-          actions={
-            <ReloadButton>Try again</ReloadButton>
-          }
+          actions={<ReloadButton>Try again</ReloadButton>}
         >
-          <p className="m-0">Something went wrong on our side. Try again in a moment.</p>
+          <p className="m-0">
+            Something went wrong on our side. Try again in a moment.
+          </p>
         </StatusScreen>
       )}
     </>

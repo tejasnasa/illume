@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import SharedChatPage from "@/app/share/[token]/chat/page";
 import SharedExplorerPage from "@/app/share/[token]/explorer/page";
 import SharedGlossaryPage from "@/app/share/[token]/glossary/page";
 import SharedGraphPage from "@/app/share/[token]/graph/page";
@@ -44,7 +45,18 @@ vi.mock("@/components/GraphClient", () => ({
       data-testid="graph-client"
       data-readonly={String(props.readOnly)}
       data-base={String(props.basePath)}
-    />
+    >
+      {props.notice as React.ReactNode}
+    </div>
+  ),
+}));
+vi.mock("@/components/share/SharedChat", () => ({
+  default: (props: { repoName: string; suggestions: string[] }) => (
+    <div data-testid="shared-chat" data-name={props.repoName}>
+      {props.suggestions.map((q) => (
+        <p key={q}>{q}</p>
+      ))}
+    </div>
   ),
 }));
 vi.mock("@/components/ExplorerClient", () => ({
@@ -132,9 +144,10 @@ describe("share layout", () => {
     expect(
       screen.getByRole("navigation", { name: "Shared repository" }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: /chat/i }),
-    ).not.toBeInTheDocument();
+    // Chat is listed, but only ever as the shared, switched-off page.
+    for (const link of screen.getAllByRole("link", { name: /chat/i })) {
+      expect(link).toHaveAttribute("href", "/share/tok/chat");
+    }
   });
 
   it("keeps the page out of search indexes and the link out of referrers", () => {
@@ -362,5 +375,64 @@ describe("shared graph and explorer", () => {
     await expect(
       SharedGlossaryPage({ params, searchParams: Promise.resolve({}) }),
     ).rejects.toBeInstanceOf(NotFoundSignal);
+  });
+});
+
+describe("shared graph notice", () => {
+  it("lays the read-only notice over the graph instead of above it", async () => {
+    render(
+      await SharedGraphPage({ params, searchParams: Promise.resolve({}) }),
+    );
+
+    expect(screen.getByTestId("graph-client")).toContainElement(
+      screen.getByRole("note"),
+    );
+    expect(screen.getByRole("note")).toHaveTextContent(
+      /read-only shared view/i,
+    );
+  });
+});
+
+describe("shared chat", () => {
+  it("renders the switched-off chat with starter questions from the guide", async () => {
+    api.guide.mockResolvedValue(
+      ok({
+        reading_order: [],
+        critical_files: [{ file_path: "app/core.py" }],
+        architecture_brief: { external_integrations: [] },
+      }),
+    );
+
+    render(await SharedChatPage({ params }));
+
+    const chat = screen.getByTestId("shared-chat");
+    expect(chat).toHaveAttribute("data-name", "app");
+    expect(chat).toHaveTextContent(/app\/core\.py/);
+  });
+
+  it("still renders when the guide is missing", async () => {
+    api.guide.mockResolvedValue(fail(500));
+
+    render(await SharedChatPage({ params }));
+
+    expect(screen.getByTestId("shared-chat")).toBeInTheDocument();
+  });
+
+  it("is a 404 for a wrong link", async () => {
+    api.repository.mockResolvedValue(fail(404));
+
+    await expect(SharedChatPage({ params })).rejects.toBeInstanceOf(
+      NotFoundSignal,
+    );
+  });
+
+  it("shows a notice when the repository cannot be loaded", async () => {
+    api.repository.mockResolvedValue(fail(429));
+
+    render(await SharedChatPage({ params }));
+
+    expect(
+      screen.getByRole("heading", { name: /too many requests/i }),
+    ).toBeInTheDocument();
   });
 });

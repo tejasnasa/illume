@@ -12,9 +12,17 @@ import { STATUS_PRIMARY } from "@/components/ui/StatusScreen";
  * @param children - The button's label.
  * @returns The button.
  */
-export default function ReloadButton({ children }: { children: React.ReactNode }) {
+export default function ReloadButton({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
-    <button type="button" onClick={() => window.location.reload()} className={STATUS_PRIMARY}>
+    <button
+      type="button"
+      onClick={() => window.location.reload()}
+      className={STATUS_PRIMARY}
+    >
       {children}
     </button>
   );

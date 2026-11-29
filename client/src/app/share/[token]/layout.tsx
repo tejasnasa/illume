@@ -5,7 +5,10 @@
  */
 import { getSharedGraph, getSharedRepository } from "@/api/share";
 import AnimatedLayout from "@/components/AnimatedLayout";
-import { AmbientBackground, RepoGraphProvider } from "@/components/RepoGraphContext";
+import {
+  AmbientBackground,
+  RepoGraphProvider,
+} from "@/components/RepoGraphContext";
 import ShareBanner from "@/components/share/ShareBanner";
 import ShareNavbar from "@/components/share/ShareNavbar";
 import ShareNotice, { noticeKindFor } from "@/components/share/ShareNotice";
@@ -54,7 +57,11 @@ export default async function ShareLayout({
     <main className="relative min-h-screen">
       <RepoGraphProvider graph={graph.ok ? graph.data : null}>
         <AmbientBackground />
-        <ShareNavbar token={token} githubUrl={repo.data.github_url} name={repo.data.name} />
+        <ShareNavbar
+          token={token}
+          githubUrl={repo.data.github_url}
+          name={repo.data.name}
+        />
         <ShareBanner />
         <AnimatedLayout>{children}</AnimatedLayout>
       </RepoGraphProvider>

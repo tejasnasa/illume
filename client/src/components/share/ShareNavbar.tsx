@@ -1,6 +1,7 @@
 /**
- * Header of a shared, read-only repository: its name and the sections that
- * work without an account. There is no chat, settings or re-analysis here.
+ * Header of a shared, read-only repository: its name and its sections. Chat is
+ * listed but switched off, since it needs an account; there are no settings or
+ * re-analysis here.
  * @module ShareNavbar
  */
 "use client";
@@ -10,9 +11,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "../ui/Logo";
 
-/** The sections a shared view offers, in the order the bar shows them. */
+/** The sections a shared view offers, in the owner's order. */
 const SECTIONS = [
   { slug: "", label: "Overview" },
+  { slug: "chat", label: "Chat" },
   { slug: "graph", label: "Graph" },
   { slug: "explorer", label: "Explorer" },
   { slug: "glossary", label: "Glossary" },
@@ -57,7 +59,9 @@ export default function ShareNavbar({
             href={base}
             className="truncate font-pixel text-base text-zinc-300 hover:text-(--foreground)"
           >
-            {owner && <span className="text-(--subtle-foreground)">{owner}/</span>}
+            {owner && (
+              <span className="text-(--subtle-foreground)">{owner}/</span>
+            )}
             {name}
           </Link>
         </div>

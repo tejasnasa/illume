@@ -2,8 +2,13 @@
  * Shared dependency graph with file/symbol granularity, read-only.
  * @module SharedGraphPage
  */
-import { getSharedGraph, getSharedGuide, getSharedRepository } from "@/api/share";
+import {
+  getSharedGraph,
+  getSharedGuide,
+  getSharedRepository,
+} from "@/api/share";
 import GraphClient from "@/components/GraphClient";
+import { ReadOnlyPanel } from "@/components/share/ShareBanner";
 import ShareNotice, { noticeKindFor } from "@/components/share/ShareNotice";
 import { notFound } from "next/navigation";
 
@@ -43,6 +48,7 @@ export default async function SharedGraphPage({
       repoId={token}
       basePath={`/share/${encodeURIComponent(token)}`}
       readOnly
+      notice={<ReadOnlyPanel />}
       github_url={repo.data.github_url}
       commitSha={repo.data.ingested_commit_sha}
       branch={repo.data.ingested_branch}
