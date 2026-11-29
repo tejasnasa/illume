@@ -24,7 +24,11 @@ from sqlalchemy.orm import Session
 from app.models import Repository
 from app.services._publish import publish_log
 from app.services._stages import Phase, Stage
-from app.services.repo_cache import CLONE_CACHE_ENABLED, redact_git_error
+from app.services.repo_cache import (
+    CLONE_CACHE_ENABLED,
+    redact_git_error,
+    remote_default_branch,
+)
 from app.services.repo_cache import ensure_clone as _ensure_cached_clone
 from app.services.repo_cache import refresh_clone as _refresh_cached_clone
 
@@ -71,20 +75,22 @@ def _build_clone_url(github_url: str, github_access_token: str | None) -> str:
     return parsed._replace(netloc=f"{github_access_token}@{parsed.netloc}").geturl()
 
 
-def _branch_for(repo: Repository, branch: str | None) -> str:
+def _branch_for(
+    repo: Repository, branch: str | None, github_access_token: str | None = None
+) -> str:
     """Resolve the branch argument into something git can fetch by name.
 
-    ``Repository.default_branch`` is not written by the pipeline in
-    production (it is always NULL) -- the plan documents ``illume_exporter``
-    papering over the gap with ``or 'main'``. Failing back to ``main``
-    here keeps the contract working when ``branch`` was not supplied and
-    keeps the cache layer from having to know about the column's history.
+    An explicit ``branch`` wins, then ``Repository.default_branch`` (which the
+    pipeline does not write, so it is normally NULL), then the branch the
+    remote's ``HEAD`` points at. ``main`` is only the last resort, for a remote
+    that cannot be asked: guessing it first broke every repository whose
+    default branch is ``master``.
     """
     if branch:
         return branch
     if repo.default_branch and repo.default_branch != "detached":
         return repo.default_branch
-    return "main"
+    return remote_default_branch(repo.github_url, github_access_token) or "main"
 
 
 def clone_repository(
@@ -133,7 +139,7 @@ def clone_repository(
     """
     _update_status(db, redis_client, repo, "cloning", Stage.CLONE, manage_status=manage_status)
 
-    target_branch = _branch_for(repo, branch)
+    target_branch = _branch_for(repo, branch, github_access_token)
 
     if CLONE_CACHE_ENABLED:
         # Status/log framing for the cache path deliberately mirrors the
@@ -241,7 +247,7 @@ def refresh_repository(
     repo when the cache is enabled, so callers must not delete it on
     shutdown -- the cache owns the lifecycle now.
     """
-    target_branch = _branch_for(repo, branch)
+    target_branch = _branch_for(repo, branch, github_access_token)
     return _refresh_cached_clone(
         repo.id,
         repo.github_url,

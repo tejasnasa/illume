@@ -597,3 +597,76 @@ class TestConstants:
 
     def test_kill_switch_is_a_bool(self):
         assert isinstance(CLONE_CACHE_ENABLED, bool)
+
+
+# --- The remote's default branch ---------------------------------------------
+
+
+def _build_master_repo(tmp_path: Path) -> Path:
+    """The sample repo with its only branch renamed to ``master``."""
+    origin = _build_source_repo(tmp_path)
+    _run(origin, "branch", "-m", "main", "master")
+    return origin
+
+
+class TestRemoteDefaultBranch:
+    """``remote_default_branch`` reads the branch the remote's ``HEAD`` points at."""
+
+    def test_reads_master(self, tmp_path: Path):
+        origin = _build_master_repo(tmp_path)
+
+        assert repo_cache.remote_default_branch(_file_url(origin), None) == "master"
+
+    def test_reads_main(self, tmp_path: Path):
+        origin = _build_source_repo(tmp_path)
+
+        assert repo_cache.remote_default_branch(_file_url(origin), None) == "main"
+
+    def test_unreachable_remote_is_none(self, tmp_path: Path):
+        missing = (tmp_path / "missing").resolve().as_uri()
+
+        assert repo_cache.remote_default_branch(missing, None) is None
+
+
+class TestBranchFor:
+    """``cloner._branch_for`` asks the remote before guessing ``main``."""
+
+    def _repo(self, url: str, default_branch: str | None = None):
+        from app.models import Repository
+
+        return Repository(github_url=url, name="origin", default_branch=default_branch)
+
+    def test_an_explicit_branch_wins(self, tmp_path: Path):
+        from app.services.cloner import _branch_for
+
+        origin = _build_master_repo(tmp_path)
+
+        assert _branch_for(self._repo(_file_url(origin)), "feature") == "feature"
+
+    def test_no_branch_uses_the_remote_default(self, tmp_path: Path):
+        from app.services.cloner import _branch_for
+
+        origin = _build_master_repo(tmp_path)
+
+        assert _branch_for(self._repo(_file_url(origin)), None) == "master"
+
+    def test_an_unreachable_remote_falls_back_to_main(self, tmp_path: Path):
+        from app.services.cloner import _branch_for
+
+        missing = (tmp_path / "missing").resolve().as_uri()
+
+        assert _branch_for(self._repo(missing), None) == "main"
+
+    def test_a_master_repository_clones_without_a_branch(self, tmp_path: Path):
+        from app.services.cloner import _branch_for
+
+        origin = _build_master_repo(tmp_path)
+        url = _file_url(origin)
+
+        path, branch, sha = ensure_clone(
+            uuid.uuid4(), url, None, _branch_for(self._repo(url), None)
+        )
+
+        assert branch == "master"
+        assert sha == _head_sha(origin)
+        assert (path / ".git").exists()

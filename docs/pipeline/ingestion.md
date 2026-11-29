@@ -133,7 +133,7 @@ Each subsection names the stage's `Stage` enum value (from [`server/app/services
 
 The OAuth token is injected into the HTTPS URL's userinfo (`https://<token>@github.com/...`). Every git error passes through `redact_git_error` before it can reach a log or the browser, because git echoes the URL, token included, when a token is rejected.
 
-The returned branch is `"detached"` when a specific commit was checked out. When no branch is given, `_branch_for` falls back to `repo.default_branch` and then to `"main"` (`default_branch` is never written by the pipeline, so in practice an unspecified branch means `main` on the cache path and the remote's default branch on the ephemeral path).
+The returned branch is `"detached"` when a specific commit was checked out. When no branch is given, `_branch_for` falls back to `repo.default_branch` (never written by the pipeline, so normally empty), then to the branch the remote's `HEAD` points at (`git ls-remote --symref`), and only then to `"main"`, for a remote that cannot be asked.
 
 The [clone cache](clone-cache.md) page covers the cache's eviction, token hygiene and failure fallbacks, and records one quirk that matters here: `ingest_repository` calls `cleanup_clone(tmp_dir)` in a `finally` whether or not the path came from the cache, so an initial ingest deletes its own cache entry when it finishes.
 

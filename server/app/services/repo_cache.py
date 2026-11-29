@@ -398,6 +398,33 @@ def _ls_remote_sha(github_url: str, access_token: str | None, branch: str) -> st
     return raw.split("\t", 1)[0]
 
 
+def remote_default_branch(github_url: str, access_token: str | None) -> str | None:
+    """Return the branch the remote's ``HEAD`` points at, or ``None`` if unknown.
+
+    Asks with ``git ls-remote --symref <url> HEAD``, which prints
+    ``ref: refs/heads/<branch>\\tHEAD`` first, so no clone is needed. Any
+    failure (network, auth, a remote without a symbolic ``HEAD``) returns
+    ``None`` and leaves the fallback to the caller.
+    """
+    url = _build_clone_url(github_url, access_token)
+    try:
+        raw = _run_git(
+            Path("."),
+            "ls-remote",
+            "--symref",
+            url,
+            "HEAD",
+            timeout=GIT_LS_REMOTE_TIMEOUT_SECONDS,
+        )
+    except (git.GitCommandError, subprocess.TimeoutExpired, OSError):
+        logger.warning("Could not read the default branch of %s", github_url)
+        return None
+    for line in raw.splitlines():
+        if line.startswith("ref: refs/heads/") and line.endswith("\tHEAD"):
+            return line.removeprefix("ref: refs/heads/").removesuffix("\tHEAD")
+    return None
+
+
 def _fast_forward_clone(
     repo_dir: Path,
     github_url: str,

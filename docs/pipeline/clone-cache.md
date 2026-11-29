@@ -132,11 +132,11 @@ The module docstring says a plaintext credential "never lingers in `.git/config`
 
 ## How often the cache actually helps
 
-Three interactions limit the cache's benefit, and they are easy to miss:
+Two interactions limit the cache's benefit, and they are easy to miss:
 
 1. **The ingest deletes its cache entry.** `ingest_repository` calls `cleanup_clone(tmp_dir)` in its `finally`, and `cleanup_clone` is an unconditional `shutil.rmtree`. With the cache enabled `tmp_dir` is the cache directory, so every ingest removes the clone it just made, while its marker stays behind. The first sync after an ingest therefore re-clones from scratch. The cache only saves work between consecutive syncs.
 2. **Incremental syncs on a fallback clone leak it.** The sync removes its working tree only on the full-sync path, and only when `CLONE_CACHE_ENABLED` is false. When the cache is enabled but `ensure_clone` fell back to an ephemeral clone (oversized repository, unwritable root, a git error), the incremental path never deletes that temporary directory. On a repository over 512 MiB with auto-update on, each sync leaves a full clone in the temp directory.
-3. **An omitted branch means `main`.** `_branch_for` resolves a missing branch to `default_branch` and then `main`, and `default_branch` is never written by the pipeline. The cache path fetches by branch name, so an ingest requested without a branch on a repository whose default branch is not `main` fails in the cache and then in the ephemeral fallback, which is also given `main`. The client's repository picker always sends a branch, so this affects API callers that omit it.
+The cache fetches by branch name, so an ingest requested without a branch needs a name first. `_branch_for` takes `default_branch` (never written by the pipeline, so normally empty), then asks the remote with `remote_default_branch` (`git ls-remote --symref <url> HEAD`, bounded by `GIT_LS_REMOTE_TIMEOUT_SECONDS`), and only falls back to `main` when the remote cannot be asked. The client's repository picker always sends a branch, so this only matters to API callers that omit it.
 
 ## Design trade-offs and limits
 
